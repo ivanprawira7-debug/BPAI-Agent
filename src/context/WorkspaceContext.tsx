@@ -1,0 +1,663 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import {
+  buildSheetsFromOperationalData,
+  INITIAL_ACTIVITY_LOGS,
+  INITIAL_AGENT_CONFIG,
+  INITIAL_API_KEYS,
+  INITIAL_BOOKINGS,
+  INITIAL_BUSINESS_PROFILE,
+  INITIAL_CUSTOMERS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_SHEET_RELATIONS,
+  INITIAL_UNITS,
+  type ActivityLogItem,
+  type AgentConfig,
+  type ApiKeyRecord,
+  type BookingRecord,
+  type BusinessProfile,
+  type CustomerRecord,
+  type NotificationItem,
+  type PSUnit,
+  type SheetDefinition,
+  type SheetRelation,
+} from "@/lib/mock-data";
+
+const STORAGE_KEY = "bpai_agent_workspace_state_v2";
+
+export interface WorkspaceProgressState {
+  isGoogleConnected: boolean;
+  isSheetsConnected: boolean;
+  isSchemaApproved: boolean;
+  isAgentConfigured: boolean;
+  isTelegramConnected: boolean;
+  isBotPublished: boolean;
+}
+
+export interface SimulatedBookingInput {
+  nama_pelanggan: string;
+  nomor_hp?: string;
+  telegram?: string;
+  unit_id: string;
+  tanggal_sewa: string;
+  jam_mulai: string;
+  durasi_jam: number;
+  total_biaya?: number;
+}
+
+interface PersistedWorkspaceState extends WorkspaceProgressState {
+  businessProfile: BusinessProfile;
+  units: PSUnit[];
+  customers: CustomerRecord[];
+  bookings: BookingRecord[];
+  activityLogs: ActivityLogItem[];
+  lastSyncedAt: string;
+  relations: SheetRelation[];
+  agentConfig: AgentConfig;
+  apiKeys: ApiKeyRecord[];
+  notifications: NotificationItem[];
+}
+
+interface WorkspaceContextValue extends PersistedWorkspaceState {
+  isHydrated: boolean;
+  sheets: SheetDefinition[];
+  completedStepsCount: number;
+  isReadyToPublish: boolean;
+  unreadNotificationsCount: number;
+  availableUnitsCount: number;
+  totalUnitsCount: number;
+  activeBookingsCount: number;
+  totalCustomersCount: number;
+  setGoogleConnected: (connected: boolean) => void;
+  setSheetsConnected: (connected: boolean) => void;
+  setSchemaApproved: (approved: boolean) => void;
+  setAgentConfigured: (configured: boolean) => void;
+  setTelegramConnected: (connected: boolean) => void;
+  publishBot: () => void;
+  unpublishBot: () => void;
+  updateBusinessProfile: (patch: Partial<BusinessProfile>) => void;
+  updateAgentConfig: (config: AgentConfig) => void;
+  addSimulatedBooking: (input: SimulatedBookingInput) => BookingRecord;
+  cancelBooking: (sewaId: string) => boolean;
+  disconnectIntegrations: () => void;
+  appendActivityLog: (log: Omit<ActivityLogItem, "id" | "timestampWib">) => void;
+  addApiKey: (record: ApiKeyRecord) => void;
+  revokeApiKey: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  loadConnectedDemo: () => void;
+  resetDemo: () => void;
+}
+
+function formatCurrentWib(): string {
+  const now = new Date();
+  const time = now.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return `${time.replace(".", ":")} WIB`;
+}
+
+function createInitialState(): PersistedWorkspaceState {
+  return {
+    isGoogleConnected: false,
+    isSheetsConnected: false,
+    isSchemaApproved: false,
+    isAgentConfigured: false,
+    isTelegramConnected: false,
+    isBotPublished: false,
+    businessProfile: { ...INITIAL_BUSINESS_PROFILE },
+    units: INITIAL_UNITS.map((u) => ({ ...u })),
+    customers: INITIAL_CUSTOMERS.map((c) => ({ ...c })),
+    bookings: INITIAL_BOOKINGS.map((b) => ({ ...b })),
+    activityLogs: INITIAL_ACTIVITY_LOGS.map((l) => ({ ...l })),
+    lastSyncedAt: "Baru saja",
+    relations: INITIAL_SHEET_RELATIONS.map((rel) => ({ ...rel })),
+    agentConfig: {
+      ...INITIAL_AGENT_CONFIG,
+      bookingRules: [...INITIAL_AGENT_CONFIG.bookingRules],
+      tools: INITIAL_AGENT_CONFIG.tools.map((tool) => ({ ...tool })),
+    },
+    apiKeys: INITIAL_API_KEYS.map((key) => ({ ...key })),
+    notifications: INITIAL_NOTIFICATIONS.map((item) => ({ ...item })),
+  };
+}
+
+const SERVER_SNAPSHOT: PersistedWorkspaceState = createInitialState();
+let clientSnapshot: PersistedWorkspaceState | null = null;
+const listeners = new Set<() => void>();
+
+function emitChange() {
+  listeners.forEach((listener) => listener());
+}
+
+function hydrateClientSnapshot(): PersistedWorkspaceState {
+  if (clientSnapshot) return clientSnapshot;
+  const fallback = createInitialState();
+  if (typeof window === "undefined") {
+    return fallback;
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedWorkspaceState>;
+      clientSnapshot = {
+        ...fallback,
+        ...parsed,
+        businessProfile: parsed.businessProfile
+          ? { ...fallback.businessProfile, ...parsed.businessProfile }
+          : fallback.businessProfile,
+        units: Array.isArray(parsed.units) && parsed.units.length > 0 ? parsed.units : fallback.units,
+        customers:
+          Array.isArray(parsed.customers) && parsed.customers.length > 0
+            ? parsed.customers
+            : fallback.customers,
+        bookings:
+          Array.isArray(parsed.bookings) && parsed.bookings.length > 0
+            ? parsed.bookings
+            : fallback.bookings,
+        activityLogs:
+          Array.isArray(parsed.activityLogs) && parsed.activityLogs.length > 0
+            ? parsed.activityLogs
+            : fallback.activityLogs,
+        lastSyncedAt:
+          typeof parsed.lastSyncedAt === "string" ? parsed.lastSyncedAt : fallback.lastSyncedAt,
+        relations: Array.isArray(parsed.relations) ? parsed.relations : fallback.relations,
+        agentConfig: parsed.agentConfig
+          ? { ...fallback.agentConfig, ...parsed.agentConfig }
+          : fallback.agentConfig,
+        apiKeys: Array.isArray(parsed.apiKeys) ? parsed.apiKeys : fallback.apiKeys,
+        notifications: Array.isArray(parsed.notifications)
+          ? parsed.notifications
+          : fallback.notifications,
+      };
+      return clientSnapshot;
+    }
+  } catch {
+    // Abaikan jika penyimpanan lokal tidak dapat dibaca
+  }
+  clientSnapshot = fallback;
+  return clientSnapshot;
+}
+
+function setWorkspaceState(
+  updater: (prev: PersistedWorkspaceState) => PersistedWorkspaceState
+) {
+  const prev = hydrateClientSnapshot();
+  const next = updater(prev);
+  clientSnapshot = next;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Abaikan jika kuota localStorage penuh
+    }
+  }
+  emitChange();
+}
+
+function subscribeWorkspace(listener: () => void) {
+  listeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) {
+      clientSnapshot = null;
+      emitChange();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getClientSnapshot(): PersistedWorkspaceState {
+  return hydrateClientSnapshot();
+}
+
+function getServerSnapshot(): PersistedWorkspaceState {
+  return SERVER_SNAPSHOT;
+}
+
+function subscribeHydration() {
+  return () => {};
+}
+
+const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
+
+export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const state = useSyncExternalStore(
+    subscribeWorkspace,
+    getClientSnapshot,
+    getServerSnapshot
+  );
+  const isHydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false
+  );
+
+  const sheets = useMemo(
+    () => buildSheetsFromOperationalData(state.units, state.customers, state.bookings),
+    [state.units, state.customers, state.bookings]
+  );
+
+  const completedStepsCount = useMemo(() => {
+    let count = 0;
+    if (state.isSheetsConnected) count += 1;
+    if (state.isSchemaApproved) count += 1;
+    if (state.isAgentConfigured) count += 1;
+    if (state.isTelegramConnected) count += 1;
+    return count;
+  }, [
+    state.isSheetsConnected,
+    state.isSchemaApproved,
+    state.isAgentConfigured,
+    state.isTelegramConnected,
+  ]);
+
+  const isReadyToPublish = completedStepsCount === 4;
+
+  const unreadNotificationsCount = useMemo(
+    () => state.notifications.filter((item) => !item.read).length,
+    [state.notifications]
+  );
+
+  const availableUnitsCount = useMemo(
+    () => state.units.filter((u) => u.status === "Tersedia").length,
+    [state.units]
+  );
+
+  const totalUnitsCount = state.units.length;
+
+  const activeBookingsCount = useMemo(
+    () => state.bookings.filter((b) => b.status === "Aktif").length,
+    [state.bookings]
+  );
+
+  const totalCustomersCount = state.customers.length;
+
+  const setGoogleConnected = useCallback((connected: boolean) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      isGoogleConnected: connected,
+      isSheetsConnected: connected ? prev.isSheetsConnected : false,
+      isSchemaApproved: connected ? prev.isSchemaApproved : false,
+      isBotPublished: connected ? prev.isBotPublished : false,
+    }));
+  }, []);
+
+  const setSheetsConnected = useCallback((connected: boolean) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      isGoogleConnected: connected ? true : prev.isGoogleConnected,
+      isSheetsConnected: connected,
+      isSchemaApproved: connected ? prev.isSchemaApproved : false,
+      isBotPublished: connected ? prev.isBotPublished : false,
+      lastSyncedAt: connected ? "Baru saja" : prev.lastSyncedAt,
+    }));
+  }, []);
+
+  const setSchemaApproved = useCallback((approved: boolean) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      isSchemaApproved: approved,
+      isBotPublished: approved ? prev.isBotPublished : false,
+      lastSyncedAt: approved ? "Baru saja" : prev.lastSyncedAt,
+    }));
+  }, []);
+
+  const setAgentConfigured = useCallback((configured: boolean) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      isAgentConfigured: configured,
+      isBotPublished: configured ? prev.isBotPublished : false,
+    }));
+  }, []);
+
+  const setTelegramConnected = useCallback((connected: boolean) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      isTelegramConnected: connected,
+      isBotPublished: connected ? prev.isBotPublished : false,
+    }));
+  }, []);
+
+  const publishBot = useCallback(() => {
+    setWorkspaceState((prev) => {
+      const ready =
+        prev.isSheetsConnected &&
+        prev.isSchemaApproved &&
+        prev.isAgentConfigured &&
+        prev.isTelegramConnected;
+      if (!ready) return prev;
+
+      const publishNotification: NotificationItem = {
+        id: `notif_pub_${Date.now()}`,
+        title: "Bot Telegram aktif",
+        detail: `${prev.businessProfile.telegramBotUsername} kini melayani booking otomatis ke Google Sheets.`,
+        timeLabel: "Baru saja",
+        type: "success",
+        read: false,
+      };
+
+      return {
+        ...prev,
+        isBotPublished: true,
+        lastSyncedAt: "Baru saja",
+        notifications: [publishNotification, ...prev.notifications],
+      };
+    });
+  }, []);
+
+  const unpublishBot = useCallback(() => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      isBotPublished: false,
+    }));
+  }, []);
+
+  const updateBusinessProfile = useCallback((patch: Partial<BusinessProfile>) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      businessProfile: {
+        ...prev.businessProfile,
+        ...patch,
+      },
+    }));
+  }, []);
+
+  const updateAgentConfig = useCallback((config: AgentConfig) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      agentConfig: config,
+      isAgentConfigured: true,
+    }));
+  }, []);
+
+  const appendActivityLog = useCallback(
+    (log: Omit<ActivityLogItem, "id" | "timestampWib">) => {
+      const timestampWib = formatCurrentWib();
+      setWorkspaceState((prev) => ({
+        ...prev,
+        lastSyncedAt: timestampWib,
+        activityLogs: [
+          {
+            id: `log_${Date.now()}`,
+            timestampWib,
+            ...log,
+          },
+          ...prev.activityLogs,
+        ],
+      }));
+    },
+    []
+  );
+
+  const addSimulatedBooking = useCallback(
+    (input: SimulatedBookingInput): BookingRecord => {
+      const current = hydrateClientSnapshot();
+      const nextNum = current.bookings.length + 1;
+      const sewaId = `SW-${String(nextNum).padStart(3, "0")}`;
+      const matchedUnit = current.units.find((u) => u.unit_id === input.unit_id);
+      const tarif = matchedUnit ? matchedUnit.tarif : 15000;
+      const totalBiaya = input.total_biaya ?? tarif * input.durasi_jam;
+
+      const existingCustomer = current.customers.find(
+        (c) => c.nama.toLowerCase() === input.nama_pelanggan.trim().toLowerCase()
+      );
+      const pelangganId =
+        existingCustomer?.pelanggan_id ??
+        `PLG-${String(current.customers.length + 1).padStart(3, "0")}`;
+
+      const newBooking: BookingRecord = {
+        sewa_id: sewaId,
+        pelanggan_id: pelangganId,
+        nama_pelanggan: input.nama_pelanggan.trim(),
+        unit_id: input.unit_id,
+        tanggal_sewa: input.tanggal_sewa,
+        jam_mulai: input.jam_mulai,
+        durasi_jam: input.durasi_jam,
+        total_biaya: totalBiaya,
+        status: "Aktif",
+      };
+
+      const timestampWib = formatCurrentWib();
+
+      setWorkspaceState((prev) => {
+        const nextCustomers = existingCustomer
+          ? prev.customers
+          : [
+              {
+                pelanggan_id: pelangganId,
+                nama: input.nama_pelanggan.trim(),
+                nomor_hp: input.nomor_hp || "0812-0000-0000",
+                telegram:
+                  input.telegram ||
+                  `@${input.nama_pelanggan.toLowerCase().replace(/\s+/g, "")}`,
+                terdaftar_sejak: input.tanggal_sewa,
+              },
+              ...prev.customers,
+            ];
+
+        const nextUnits = prev.units.map((u) =>
+          u.unit_id === input.unit_id ? { ...u, status: "Disewa" as const } : u
+        );
+
+        const newLog: ActivityLogItem = {
+          id: `log_${Date.now()}`,
+          action: "create_booking",
+          target: `Penyewaan (${sewaId})`,
+          timestampWib,
+          status: "Berhasil",
+        };
+
+        const bookingNotif: NotificationItem = {
+          id: `notif_sim_${Date.now()}`,
+          title: `Booking baru ${sewaId} tercatat`,
+          detail: `${newBooking.nama_pelanggan} menyewa ${newBooking.unit_id} selama ${newBooking.durasi_jam} jam.`,
+          timeLabel: "Baru saja",
+          type: "success",
+          read: false,
+        };
+
+        return {
+          ...prev,
+          units: nextUnits,
+          customers: nextCustomers,
+          bookings: [newBooking, ...prev.bookings],
+          activityLogs: [newLog, ...prev.activityLogs],
+          lastSyncedAt: timestampWib,
+          notifications: [bookingNotif, ...prev.notifications],
+        };
+      });
+
+      return newBooking;
+    },
+    []
+  );
+
+  const cancelBooking = useCallback((sewaId: string): boolean => {
+    const current = hydrateClientSnapshot();
+    const target = current.bookings.find(
+      (b) => b.sewa_id.toUpperCase() === sewaId.trim().toUpperCase()
+    );
+    if (!target) return false;
+
+    const timestampWib = formatCurrentWib();
+    setWorkspaceState((prev) => {
+      const nextBookings = prev.bookings.map((b) =>
+        b.sewa_id === target.sewa_id ? { ...b, status: "Dibatalkan" as const } : b
+      );
+      const nextUnits = prev.units.map((u) =>
+        u.unit_id === target.unit_id ? { ...u, status: "Tersedia" as const } : u
+      );
+      const cancelLog: ActivityLogItem = {
+        id: `log_cancel_${Date.now()}`,
+        action: "cancel_booking",
+        target: `Penyewaan (${target.sewa_id})`,
+        timestampWib,
+        status: "Berhasil",
+      };
+      return {
+        ...prev,
+        bookings: nextBookings,
+        units: nextUnits,
+        activityLogs: [cancelLog, ...prev.activityLogs],
+        lastSyncedAt: timestampWib,
+      };
+    });
+    return true;
+  }, []);
+
+  const disconnectIntegrations = useCallback(() => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      isGoogleConnected: false,
+      isSheetsConnected: false,
+      isSchemaApproved: false,
+      isTelegramConnected: false,
+      isBotPublished: false,
+    }));
+  }, []);
+
+  const addApiKey = useCallback((record: ApiKeyRecord) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      apiKeys: [record, ...prev.apiKeys],
+    }));
+  }, []);
+
+  const revokeApiKey = useCallback((id: string) => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      apiKeys: prev.apiKeys.map((item) =>
+        item.id === id ? { ...item, status: "revoked" } : item
+      ),
+    }));
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setWorkspaceState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((item) => ({ ...item, read: true })),
+    }));
+  }, []);
+
+  const loadConnectedDemo = useCallback(() => {
+    setWorkspaceState(() => {
+      const fresh = createInitialState();
+      return {
+        ...fresh,
+        isGoogleConnected: true,
+        isSheetsConnected: true,
+        isSchemaApproved: true,
+        isAgentConfigured: true,
+        isTelegramConnected: true,
+        isBotPublished: true,
+        lastSyncedAt: "Baru saja",
+        notifications: [
+          {
+            id: `notif_demo_${Date.now()}`,
+            title: "Data demo Rental PS Nusantara aktif",
+            detail: "Semua 4 langkah terhubung dan bot Telegram siap diuji di Simulasi Chat.",
+            timeLabel: "Baru saja",
+            type: "success",
+            read: false,
+          },
+        ],
+      };
+    });
+  }, []);
+
+  const resetDemo = useCallback(() => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Abaikan jika penyimpanan lokal tidak tersedia
+      }
+    }
+    clientSnapshot = createInitialState();
+    emitChange();
+  }, []);
+
+  const value = useMemo<WorkspaceContextValue>(
+    () => ({
+      ...state,
+      isHydrated,
+      sheets,
+      completedStepsCount,
+      isReadyToPublish,
+      unreadNotificationsCount,
+      availableUnitsCount,
+      totalUnitsCount,
+      activeBookingsCount,
+      totalCustomersCount,
+      setGoogleConnected,
+      setSheetsConnected,
+      setSchemaApproved,
+      setAgentConfigured,
+      setTelegramConnected,
+      publishBot,
+      unpublishBot,
+      updateBusinessProfile,
+      updateAgentConfig,
+      addSimulatedBooking,
+      cancelBooking,
+      disconnectIntegrations,
+      appendActivityLog,
+      addApiKey,
+      revokeApiKey,
+      markAllNotificationsRead,
+      loadConnectedDemo,
+      resetDemo,
+    }),
+    [
+      state,
+      isHydrated,
+      sheets,
+      completedStepsCount,
+      isReadyToPublish,
+      unreadNotificationsCount,
+      availableUnitsCount,
+      totalUnitsCount,
+      activeBookingsCount,
+      totalCustomersCount,
+      setGoogleConnected,
+      setSheetsConnected,
+      setSchemaApproved,
+      setAgentConfigured,
+      setTelegramConnected,
+      publishBot,
+      unpublishBot,
+      updateBusinessProfile,
+      updateAgentConfig,
+      addSimulatedBooking,
+      cancelBooking,
+      disconnectIntegrations,
+      appendActivityLog,
+      addApiKey,
+      revokeApiKey,
+      markAllNotificationsRead,
+      loadConnectedDemo,
+      resetDemo,
+    ]
+  );
+
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}
+
+export function useWorkspace(): WorkspaceContextValue {
+  const ctx = useContext(WorkspaceContext);
+  if (!ctx) {
+    throw new Error("useWorkspace harus digunakan di dalam WorkspaceProvider.");
+  }
+  return ctx;
+}
