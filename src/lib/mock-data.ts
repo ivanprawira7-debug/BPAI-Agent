@@ -28,7 +28,7 @@ export type SheetRowValue = string | number | boolean;
 export type SheetRow = Record<string, SheetRowValue>;
 
 export interface SheetDefinition {
-  name: "Data_PS" | "Pelanggan" | "Penyewaan";
+  name: string;
   displayName: string;
   description: string;
   primaryKey: string;
@@ -39,7 +39,7 @@ export interface SheetDefinition {
 export interface PSUnit {
   unit_id: string;
   nama_unit: string;
-  tipe_ps: "PS5 Disc" | "PS5 Digital" | "PS4 Pro";
+  tipe_ps: string;
   jumlah_stik: number;
   tarif: number;
   status: "Tersedia" | "Disewa" | "Perawatan";
@@ -90,6 +90,8 @@ export interface BusinessProfile {
   timezone?: string;
   ownerName?: string;
   ownerEmail?: string;
+  customBusinessType?: string;
+  bookingUnit?: "jam" | "hari" | "sesi";
 }
 
 export interface AgentToolConfig {
@@ -316,57 +318,93 @@ export const INITIAL_ACTIVITY_LOGS: ActivityLogItem[] = [
   },
 ];
 
+export interface SheetBuilderPreset {
+  resourceSheetName: string;
+  customerSheetName: string;
+  bookingSheetName: string;
+  resourceIdKey: string;
+  resourceTypeKey: string;
+  resourceTypeLabel: string;
+  bookingIdKey: string;
+  unitLabel: "jam" | "hari" | "sesi";
+}
+
+const DEFAULT_SHEET_BUILDER_PRESET: SheetBuilderPreset = {
+  resourceSheetName: "Data_PS",
+  customerSheetName: "Pelanggan",
+  bookingSheetName: "Penyewaan",
+  resourceIdKey: "unit_id",
+  resourceTypeKey: "tipe_ps",
+  resourceTypeLabel: "Tipe PS",
+  bookingIdKey: "sewa_id",
+  unitLabel: "jam",
+};
+
 export function buildSheetsFromOperationalData(
   units: PSUnit[],
   customers: CustomerRecord[],
-  bookings: BookingRecord[]
+  bookings: BookingRecord[],
+  preset: SheetBuilderPreset = DEFAULT_SHEET_BUILDER_PRESET
 ): SheetDefinition[] {
+  const durationKey =
+    preset.unitLabel === "hari"
+      ? "durasi_hari"
+      : preset.unitLabel === "sesi"
+      ? "jumlah_sesi"
+      : "durasi_jam";
+  const durationLabel =
+    preset.unitLabel === "hari"
+      ? "Durasi (Hari)"
+      : preset.unitLabel === "sesi"
+      ? "Jumlah Sesi"
+      : "Durasi (Jam)";
+
   return [
     {
-      name: "Data_PS",
-      displayName: "Daftar Unit PlayStation",
-      description: "Master data unit konsol yang tersedia untuk disewa.",
-      primaryKey: "unit_id",
+      name: preset.resourceSheetName,
+      displayName: `Daftar ${preset.resourceSheetName}`,
+      description: `Master data layanan/unit yang tersedia di tab ${preset.resourceSheetName}.`,
+      primaryKey: preset.resourceIdKey,
       columns: [
         {
-          key: "unit_id",
-          label: "ID Unit",
+          key: preset.resourceIdKey,
+          label: "ID",
           type: "string",
           isPrimaryKey: true,
           required: true,
-          description: "Kode unik tiap unit konsol (contoh: PS5-01).",
+          description: `Kode unik di tab ${preset.resourceSheetName}.`,
         },
         {
-          key: "tipe_ps",
-          label: "Tipe PS",
+          key: preset.resourceTypeKey,
+          label: preset.resourceTypeLabel,
           type: "enum",
           required: true,
-          description: "Kategori konsol: PS5 Disc, PS5 Digital, atau PS4 Pro.",
+          description: `Kategori atau tipe item pada ${preset.resourceSheetName}.`,
         },
         {
           key: "tarif",
-          label: "Tarif per Jam (Rp)",
+          label: `Tarif per ${preset.unitLabel} (Rp)`,
           type: "currency",
           required: true,
-          description: "Harga sewa standar dalam Rupiah per jam.",
+          description: `Harga standar dalam Rupiah per ${preset.unitLabel}.`,
         },
         {
           key: "status",
-          label: "Status Unit",
+          label: "Status",
           type: "enum",
           required: true,
           description: "Tersedia, Disewa, atau Perawatan.",
         },
       ],
       rows: units.map((u) => ({
-        unit_id: u.unit_id,
-        tipe_ps: u.tipe_ps,
+        [preset.resourceIdKey]: u.unit_id,
+        [preset.resourceTypeKey]: u.tipe_ps,
         tarif: u.tarif,
         status: u.status,
       })),
     },
     {
-      name: "Pelanggan",
+      name: preset.customerSheetName,
       displayName: "Data Pelanggan",
       description: "Direktori pelanggan dengan akun Telegram dan nomor HP aktif.",
       primaryKey: "pelanggan_id",
@@ -409,18 +447,18 @@ export function buildSheetsFromOperationalData(
       })),
     },
     {
-      name: "Penyewaan",
-      displayName: "Transaksi Penyewaan",
-      description: "Log jadwal booking yang dibaca dan ditulis langsung oleh bot Telegram.",
-      primaryKey: "sewa_id",
+      name: preset.bookingSheetName,
+      displayName: `Transaksi ${preset.bookingSheetName}`,
+      description: `Log jadwal booking yang dibaca dan ditulis langsung oleh bot Telegram ke tab ${preset.bookingSheetName}.`,
+      primaryKey: preset.bookingIdKey,
       columns: [
         {
-          key: "sewa_id",
-          label: "ID Sewa",
+          key: preset.bookingIdKey,
+          label: "ID Transaksi",
           type: "string",
           isPrimaryKey: true,
           required: true,
-          description: "Nomor transaksi booking unik (contoh: SW-001).",
+          description: `Nomor transaksi unik pada tab ${preset.bookingSheetName}.`,
         },
         {
           key: "pelanggan_id",
@@ -428,37 +466,37 @@ export function buildSheetsFromOperationalData(
           type: "string",
           isForeignKey: true,
           references: {
-            sheet: "Pelanggan",
+            sheet: preset.customerSheetName,
             column: "pelanggan_id",
           },
           required: true,
           description: "Relasi ke kolom pelanggan_id pada sheet Pelanggan.",
         },
         {
-          key: "unit_id",
-          label: "ID Unit",
+          key: preset.resourceIdKey,
+          label: "ID Resource",
           type: "string",
           isForeignKey: true,
           references: {
-            sheet: "Data_PS",
-            column: "unit_id",
+            sheet: preset.resourceSheetName,
+            column: preset.resourceIdKey,
           },
           required: true,
-          description: "Relasi ke kolom unit_id pada sheet Data_PS.",
+          description: `Relasi ke kolom ${preset.resourceIdKey} pada sheet ${preset.resourceSheetName}.`,
         },
         {
-          key: "durasi_jam",
-          label: "Durasi (Jam)",
+          key: durationKey,
+          label: durationLabel,
           type: "number",
           required: true,
-          description: "Lama sewa dalam satuan jam.",
+          description: `Jumlah ${preset.unitLabel} yang dipesan.`,
         },
         {
           key: "total_biaya",
           label: "Total Biaya (Rp)",
           type: "currency",
           required: true,
-          description: "Total tarif dari tarif x durasi_jam.",
+          description: `Total tarif dari tarif x ${durationKey}.`,
         },
         {
           key: "status",
@@ -469,10 +507,10 @@ export function buildSheetsFromOperationalData(
         },
       ],
       rows: bookings.map((b) => ({
-        sewa_id: b.sewa_id,
+        [preset.bookingIdKey]: b.sewa_id,
         pelanggan_id: b.pelanggan_id,
-        unit_id: b.unit_id,
-        durasi_jam: b.durasi_jam,
+        [preset.resourceIdKey]: b.unit_id,
+        [durationKey]: b.durasi_jam,
         total_biaya: b.total_biaya,
         status: b.status,
       })),

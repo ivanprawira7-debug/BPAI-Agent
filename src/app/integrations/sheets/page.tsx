@@ -18,15 +18,11 @@ import { Select } from "@/components/ui/Input";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { cn } from "@/lib/cn";
 
-const SPREADSHEET_OPTIONS = [
-  { value: "Rental_PS_Database", label: "Rental_PS_Database (3 tab)" },
-  { value: "Arsip_Sewa_2025", label: "Arsip_Sewa_2025 (2 tab)" },
-];
 
 const ANALYSIS_STAGES = [
   {
     step: 1,
-    label: "Membaca worksheet aktif (Data_PS, Pelanggan, Penyewaan)",
+    label: "Membaca 3 worksheet aktif dari spreadsheet",
   },
   {
     step: 2,
@@ -42,13 +38,14 @@ export default function GoogleSheetsIntegrationPage() {
   const {
     isGoogleConnected,
     isSheetsConnected,
+    activePreset,
     setGoogleConnected,
     setSheetsConnected,
     appendActivityLog,
     updateBusinessProfile,
   } = useWorkspace();
 
-  const [selectedFile, setSelectedFile] = useState("Rental_PS_Database");
+  const [selectedFile, setSelectedFile] = useState(activePreset.spreadsheetTitle);
   const [selectedSource, setSelectedSource] = useState<"existing" | "template">("existing");
   const [analysisTriggered, setAnalysisTriggered] = useState(false);
   const [analysisStep, setAnalysisStep] = useState(0);
@@ -92,7 +89,7 @@ export default function GoogleSheetsIntegrationPage() {
     setAnalysisStep(1);
 
     const targetTitle =
-      source === "template" ? "Rental_PS_Database" : selectedFile;
+      source === "template" ? activePreset.spreadsheetTitle : selectedFile;
 
     const t1 = window.setTimeout(() => setAnalysisStep(2), 650);
     const t2 = window.setTimeout(() => setAnalysisStep(3), 1300);
@@ -237,7 +234,7 @@ export default function GoogleSheetsIntegrationPage() {
                     setSelectedFile(e.target.value);
                     setSelectedSource("existing");
                   }}
-                  options={SPREADSHEET_OPTIONS}
+                  options={[{ value: activePreset.spreadsheetTitle, label: `${activePreset.spreadsheetTitle} (3 tab)` }, { value: "Arsip_Operasional_2025", label: "Arsip_Operasional_2025 (2 tab)" }]}
                   disabled={!isGoogleConnected}
                 />
 
@@ -246,7 +243,7 @@ export default function GoogleSheetsIntegrationPage() {
                     Tab terdeteksi pada file:
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {["Data_PS", "Pelanggan", "Penyewaan"].map((tab) => (
+                    {[activePreset.resourceSheetName, activePreset.customerSheetName, activePreset.bookingSheetName].map((tab) => (
                       <span
                         key={tab}
                         className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E5E5EA] bg-[#F5F5F7] px-2.5 py-1 font-mono text-xs font-medium text-[#1D1D1F]"
@@ -305,13 +302,13 @@ export default function GoogleSheetsIntegrationPage() {
               <CardContent className="flex flex-col gap-3">
                 <div className="rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] p-4">
                   <p className="text-sm font-semibold text-[#1D1D1F]">
-                    Template Rental PS
+                    {activePreset.templateTitle}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#6E6E73]">
-                    Struktur lengkap untuk pengelolaan unit konsol, data member, dan log penyewaan per jam.
+                    {activePreset.templateDescription}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {["Data_PS", "Pelanggan", "Penyewaan"].map((tab) => (
+                    {[activePreset.resourceSheetName, activePreset.customerSheetName, activePreset.bookingSheetName].map((tab) => (
                       <span
                         key={tab}
                         className="rounded-[8px] border border-[#E5E5EA] bg-[#FFFFFF] px-2.5 py-1 font-mono text-xs font-medium text-[#1D1D1F]"
@@ -420,7 +417,7 @@ export default function GoogleSheetsIntegrationPage() {
               {analysisDone && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E5EA] pt-4">
                   <p className="text-xs text-[#6E6E73]">
-                    Tab <span className="font-mono text-[#1D1D1F]">Penyewaan</span> memiliki 2 relasi kunci yang siap ditinjau.
+                    Tab <span className="font-mono text-[#1D1D1F]">{activePreset.bookingSheetName}</span> memiliki 2 relasi kunci yang siap ditinjau.
                   </p>
                   <Link
                     href="/schema/default"

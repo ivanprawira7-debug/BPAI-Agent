@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { useWorkspace } from "@/context/WorkspaceContext";
+import { getCategoryPreset, type BookingUnitType } from "@/lib/category-presets";
 
 const CATEGORY_OPTIONS = [
   { value: "Rental PlayStation", label: "Rental PlayStation" },
@@ -25,6 +26,12 @@ const CATEGORY_OPTIONS = [
   { value: "Barbershop & Salon", label: "Barbershop & Salon" },
   { value: "Sewa Kamera & Alat", label: "Sewa Kamera & Alat" },
   { value: "Usaha Jasa Lainnya", label: "Usaha Jasa Lainnya" },
+];
+
+const BOOKING_UNIT_OPTIONS: Array<{ value: BookingUnitType; label: string }> = [
+  { value: "jam", label: "Per Jam" },
+  { value: "hari", label: "Per Hari" },
+  { value: "sesi", label: "Per Sesi / Layanan" },
 ];
 
 const TIMEZONE_OPTIONS = [
@@ -51,12 +58,15 @@ export default function SettingsPage() {
     isBotPublished,
     apiKeys,
     updateBusinessProfile,
+    applyCategoryPreset,
     disconnectIntegrations,
     resetDemo,
   } = useWorkspace();
 
   const [name, setName] = useState(businessProfile.name);
   const [category, setCategory] = useState(businessProfile.category);
+  const [customBusinessType, setCustomBusinessType] = useState(businessProfile.customBusinessType ?? "");
+  const [bookingUnit, setBookingUnit] = useState<BookingUnitType>(businessProfile.bookingUnit ?? "sesi");
   const [openTime, setOpenTime] = useState(businessProfile.openTime ?? "09:00");
   const [closeTime, setCloseTime] = useState(businessProfile.closeTime ?? "23:00");
   const [timezone, setTimezone] = useState(businessProfile.timezone ?? "WIB (UTC+7)");
@@ -103,10 +113,30 @@ export default function SettingsPage() {
     setNameError(undefined);
     const shortZone = timezone.split(" ")[0] || "WIB";
 
+    const isCustom = category === "Usaha Jasa Lainnya";
+    const categoryChanged =
+      category !== businessProfile.category ||
+      (isCustom &&
+        (customBusinessType.trim() !== (businessProfile.customBusinessType ?? "") ||
+          bookingUnit !== (businessProfile.bookingUnit ?? "sesi")));
+
+    if (categoryChanged) {
+      applyCategoryPreset(category, {
+        businessName: name.trim(),
+        customBusinessType: isCustom ? customBusinessType.trim() : undefined,
+        bookingUnit: isCustom
+          ? bookingUnit
+          : getCategoryPreset(category).unitLabel,
+        resetProgress: false,
+      });
+    }
+
     updateBusinessProfile({
       name: name.trim(),
       initials: computeInitials(name),
       category,
+      customBusinessType: isCustom ? customBusinessType.trim() : undefined,
+      bookingUnit: isCustom ? bookingUnit : getCategoryPreset(category).unitLabel,
       openTime,
       closeTime,
       timezone,
@@ -115,7 +145,11 @@ export default function SettingsPage() {
       ownerName: ownerName.trim() || "Budi Santoso",
     });
 
-    showNotice("Perubahan profil bisnis berhasil disimpan.");
+    showNotice(
+      categoryChanged
+        ? "Profil bisnis dan template struktur Google Sheets diperbarui sesuai kategori."
+        : "Perubahan profil bisnis berhasil disimpan."
+    );
   }
 
   function handleCancelBusiness() {
@@ -214,8 +248,28 @@ export default function SettingsPage() {
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     options={CATEGORY_OPTIONS}
+                    helperText="Mengubah kategori akan menyesuaikan template tab spreadsheet dan aturan bawaan AI Agent."
                     required
                   />
+
+                  {category === "Usaha Jasa Lainnya" && (
+                    <div className="grid grid-cols-1 gap-4 rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] p-4 sm:grid-cols-2">
+                      <Input
+                        id="settings-custom-type"
+                        label="Jenis Usaha Spesifik"
+                        value={customBusinessType}
+                        onChange={(e) => setCustomBusinessType(e.target.value)}
+                        placeholder="Contoh: Studio Foto, Service AC"
+                      />
+                      <Select
+                        id="settings-booking-unit"
+                        label="Satuan Booking Utama"
+                        value={bookingUnit}
+                        onChange={(e) => setBookingUnit(e.target.value as BookingUnitType)}
+                        options={BOOKING_UNIT_OPTIONS}
+                      />
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <Input

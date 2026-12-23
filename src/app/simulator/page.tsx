@@ -55,6 +55,7 @@ function nowWib(): string {
 export default function SimulatorPage() {
   const {
     agentConfig,
+    activePreset,
     businessProfile,
     units,
     sheets,
@@ -67,7 +68,7 @@ export default function SimulatorPage() {
   const [messages, setMessages] = useState<SimChatMessage[]>(INITIAL_MESSAGES);
   const [traces, setTraces] = useState<TraceEntry[]>([]);
   const [expandedTraceId, setExpandedTraceId] = useState<string | null>(null);
-  const [activeSheetTab, setActiveSheetTab] = useState<SheetDefinition["name"]>("Penyewaan");
+  const [activeSheetTab, setActiveSheetTab] = useState<SheetDefinition["name"]>(activePreset.bookingSheetName);
   const [highlightedBookingIds, setHighlightedBookingIds] = useState<string[]>([]);
   const [inputText, setInputText] = useState("");
   const idCounterRef = useRef(1);
@@ -97,14 +98,14 @@ export default function SimulatorPage() {
     let botMsg: SimChatMessage;
     let newTrace: TraceEntry;
 
-    if (lower.includes("batal") || lower.includes("sw-002")) {
-      const targetId = lower.includes("sw-001") ? "SW-001" : "SW-002";
+    if (lower.includes("batal") || lower.includes(activePreset.defaultCancelId.toLowerCase())) {
+      const targetId = activePreset.defaultCancelId;
       const ok = cancelBooking(targetId);
 
       newTrace = {
         id: `tr_${seq + 1}`,
         toolName: "cancel_booking",
-        target: "Penyewaan",
+        target: activePreset.bookingSheetName,
         timestampWib: timeLabel,
         payload: {
           tool: "cancel_booking",
@@ -120,14 +121,14 @@ export default function SimulatorPage() {
       botMsg = {
         id: `a_${seq + 2}`,
         role: "assistant",
-        traceLabel: `cancel_booking -> Penyewaan (${targetId})`,
+        traceLabel: `cancel_booking -> ${activePreset.bookingSheetName} (${targetId})`,
         timestamp: timeLabel,
         content: ok
           ? `Booking dengan kode ${targetId} sudah dibatalkan dan statusnya diperbarui menjadi Dibatalkan di tab Penyewaan. Unit terkait kembali tersedia untuk jadwal lain.`
           : `Kode booking ${targetId} tidak ditemukan di tab Penyewaan. Mohon periksa kembali nomor sewa Anda.`,
       };
 
-      setActiveSheetTab("Penyewaan");
+      setActiveSheetTab(activePreset.bookingSheetName);
     } else if (
       lower.includes("booking") ||
       lower.includes("pesan") ||
@@ -146,12 +147,12 @@ export default function SimulatorPage() {
       });
 
       setHighlightedBookingIds((prev) => [created.sewa_id, ...prev]);
-      setActiveSheetTab("Penyewaan");
+      setActiveSheetTab(activePreset.bookingSheetName);
 
       newTrace = {
         id: `tr_${seq + 1}`,
         toolName: "create_booking",
-        target: "Pelanggan, Penyewaan",
+        target: `${activePreset.customerSheetName}, ${activePreset.bookingSheetName}`,
         timestampWib: timeLabel,
         payload: {
           tool: "create_booking",
@@ -174,14 +175,14 @@ export default function SimulatorPage() {
       botMsg = {
         id: `a_${seq + 2}`,
         role: "assistant",
-        traceLabel: `create_booking -> Pelanggan, Penyewaan (${created.sewa_id})`,
+        traceLabel: `create_booking -> ${activePreset.customerSheetName}, ${activePreset.bookingSheetName} (${created.sewa_id})`,
         timestamp: timeLabel,
-        content: `Booking berhasil dicatat dengan kode ${created.sewa_id} untuk unit ${created.unit_id} selama ${created.durasi_jam} jam mulai pukul ${created.jam_mulai} WIB (total Rp${created.total_biaya.toLocaleString("id-ID")}). Konfirmasi juga dicatat atas nama ${created.nama_pelanggan} (nomor HP 0812-9044-1182).`,
+        content: `Booking berhasil dicatat dengan kode ${created.sewa_id} untuk unit ${created.unit_id} selama ${created.durasi_jam} ${activePreset.unitLabel} mulai pukul ${created.jam_mulai} WIB (total Rp${created.total_biaya.toLocaleString("id-ID")}). Konfirmasi juga dicatat atas nama ${created.nama_pelanggan} (nomor HP 0812-9044-1182).`,
       };
     } else {
       appendActivityLog({
         action: "check_availability",
-        target: "Data_PS",
+        target: activePreset.resourceSheetName,
         status: "Berhasil",
       });
 
@@ -191,7 +192,7 @@ export default function SimulatorPage() {
       newTrace = {
         id: `tr_${seq + 1}`,
         toolName: "check_availability",
-        target: "Data_PS",
+        target: activePreset.resourceSheetName,
         timestampWib: timeLabel,
         payload: {
           tool: "check_availability",
@@ -211,7 +212,7 @@ export default function SimulatorPage() {
       botMsg = {
         id: `a_${seq + 2}`,
         role: "assistant",
-        traceLabel: `check_availability -> Data_PS (${listUnits.length} unit)`,
+        traceLabel: `check_availability -> ${activePreset.resourceSheetName} (${listUnits.length} ${activePreset.resourceMetricUnit})`,
         timestamp: timeLabel,
         content:
           listUnits.length > 0
@@ -219,7 +220,7 @@ export default function SimulatorPage() {
             : "Saat ini seluruh unit sedang terpakai pada jam tersebut. Silakan pilih jam mulai lain dalam jam operasional 09:00 - 23:00 WIB.",
       };
 
-      setActiveSheetTab("Data_PS");
+      setActiveSheetTab(activePreset.resourceSheetName);
     }
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
@@ -244,11 +245,7 @@ export default function SimulatorPage() {
   const activeSheet =
     sheets.find((s) => s.name === activeSheetTab) ?? sheets[0];
 
-  const quickScenarios = [
-    "Cek PS5 jam 19:00",
-    "Booking 2 jam",
-    "Batalkan SW-002",
-  ];
+  const quickScenarios = activePreset.quickScenarios;
 
   return (
     <DashboardShell title="Simulasi Chat">
@@ -522,7 +519,7 @@ export default function SimulatorPage() {
                   aria-label="Pilih tab Google Sheets"
                   className="flex flex-wrap gap-1.5 rounded-[10px] border border-[#E5E5EA] bg-[#F5F5F7] p-1"
                 >
-                  {(["Data_PS", "Pelanggan", "Penyewaan"] as const).map((tabName) => {
+                  {[activePreset.resourceSheetName, activePreset.customerSheetName, activePreset.bookingSheetName].map((tabName) => {
                     const active = activeSheetTab === tabName;
                     return (
                       <button
@@ -560,7 +557,7 @@ export default function SimulatorPage() {
                       {activeSheet.rows.slice(0, 6).map((row, idx) => {
                         const rowKey = String(row[activeSheet.primaryKey] ?? idx);
                         const isNew =
-                          activeSheet.name === "Penyewaan" &&
+                          activeSheet.name === activePreset.bookingSheetName &&
                           highlightedBookingIds.includes(rowKey);
 
                         return (

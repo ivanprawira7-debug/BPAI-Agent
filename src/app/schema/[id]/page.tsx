@@ -41,6 +41,7 @@ export default function SchemaReviewPage() {
   const {
     isSheetsConnected,
     isSchemaApproved,
+    activePreset,
     sheets,
     relations,
     businessProfile,
@@ -48,7 +49,7 @@ export default function SchemaReviewPage() {
     appendActivityLog,
   } = useWorkspace();
 
-  const [activeSheetName, setActiveSheetName] = useState<SheetDefinition["name"]>("Penyewaan");
+  const [activeSheetName, setActiveSheetName] = useState<SheetDefinition["name"]>(activePreset.bookingSheetName);
   const [sheetRoles, setSheetRoles] = useState<Record<string, string>>({
     Data_PS: "master_unit",
     Pelanggan: "pelanggan",
@@ -149,7 +150,7 @@ export default function SchemaReviewPage() {
                 <ul className="flex flex-col gap-2">
                   {sheets.map((sheet) => {
                     const isSelected = sheet.name === activeSheetName;
-                    const needsReview = sheet.name === "Penyewaan" && !isSchemaApproved;
+                    const needsReview = sheet.name === activePreset.bookingSheetName && !isSchemaApproved;
                     return (
                       <li key={sheet.name}>
                         <button
@@ -264,7 +265,7 @@ export default function SchemaReviewPage() {
                   <Select
                     id="schema-sheet-role"
                     label="Peran Sheet"
-                    value={sheetRoles[activeSheet.name] ?? "transaksi"}
+                    value={sheetRoles[activeSheet.name] ?? (activeSheet.name === activePreset.resourceSheetName ? "master_unit" : activeSheet.name === activePreset.customerSheetName ? "pelanggan" : "transaksi")}
                     onChange={(e) =>
                       setSheetRoles((prev) => ({
                         ...prev,
@@ -370,7 +371,7 @@ export default function SchemaReviewPage() {
                   className="shrink-0 text-[#B25000]"
                 />
                 <span className="font-medium text-[#1D1D1F]">
-                  {pendingCount} sheet (<span className="font-mono">Penyewaan</span>) menunggu persetujuan struktur.
+                  {pendingCount} sheet (<span className="font-mono">{activePreset.bookingSheetName}</span>) menunggu persetujuan struktur.
                 </span>
               </>
             ) : (

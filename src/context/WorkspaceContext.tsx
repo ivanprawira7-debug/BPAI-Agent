@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import { getCategoryPreset, type BookingUnitType, type CategoryPreset } from "@/lib/category-presets";
 import {
   buildSheetsFromOperationalData,
   INITIAL_ACTIVITY_LOGS,
@@ -61,6 +62,7 @@ interface PersistedWorkspaceState extends WorkspaceProgressState {
 
 interface WorkspaceContextValue extends PersistedWorkspaceState {
   isHydrated: boolean;
+  activePreset: CategoryPreset;
   sheets: SheetDefinition[];
   completedStepsCount: number;
   isReadyToPublish: boolean;
@@ -77,6 +79,7 @@ interface WorkspaceContextValue extends PersistedWorkspaceState {
   publishBot: () => void;
   unpublishBot: () => void;
   updateBusinessProfile: (patch: Partial<BusinessProfile>) => void;
+  applyCategoryPreset: (category: string, options?: { businessName?: string; customBusinessType?: string; bookingUnit?: BookingUnitType; resetProgress?: boolean }) => void;
   updateAgentConfig: (config: AgentConfig) => void;
   addSimulatedBooking: (input: SimulatedBookingInput) => BookingRecord;
   cancelBooking: (sewaId: string) => boolean;
@@ -243,9 +246,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     () => false
   );
 
+  const activePreset = useMemo(
+    () => getCategoryPreset(state.businessProfile.category, state.businessProfile.customBusinessType, state.businessProfile.bookingUnit),
+    [state.businessProfile.category, state.businessProfile.customBusinessType, state.businessProfile.bookingUnit]
+  );
+
   const sheets = useMemo(
-    () => buildSheetsFromOperationalData(state.units, state.customers, state.bookings),
-    [state.units, state.customers, state.bookings]
+    () => buildSheetsFromOperationalData(state.units, state.customers, state.bookings, activePreset),
+    [state.units, state.customers, state.bookings, activePreset]
   );
 
   const completedStepsCount = useMemo(() => {
@@ -363,6 +371,72 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const applyCategoryPreset = useCallback(
+    (
+      category: string,
+      options?: {
+        businessName?: string;
+        customBusinessType?: string;
+        bookingUnit?: BookingUnitType;
+        resetProgress?: boolean;
+      }
+    ) => {
+      const preset = getCategoryPreset(
+        category,
+        options?.customBusinessType,
+        options?.bookingUnit
+      );
+      setWorkspaceState((prev) => {
+        const nextName = options?.businessName?.trim() || prev.businessProfile.name;
+        const base = options?.resetProgress ? createInitialState() : prev;
+        return {
+          ...base,
+          businessProfile: {
+            ...base.businessProfile,
+            name: nextName,
+            category,
+            customBusinessType: options?.customBusinessType ?? base.businessProfile.customBusinessType,
+            bookingUnit: options?.bookingUnit ?? preset.unitLabel,
+            spreadsheetTitle: preset.spreadsheetTitle,
+          },
+          units: preset.defaultUnits.map((u) => ({ ...u })),
+          bookings: preset.defaultBookings.map((b) => ({ ...b })),
+          activityLogs: preset.defaultLogs.map((l) => ({ ...l })),
+          relations: preset.defaultRelations.map((r) => ({ ...r })),
+          agentConfig: {
+            ...base.agentConfig,
+            name: `Asisten ${nextName}`,
+            systemInstructions: preset.defaultAgentInstructions,
+            tools: [
+              {
+                name: "check_availability",
+                label: "Cek Ketersediaan",
+                description: `Membaca tab ${preset.resourceSheetName} dan ${preset.bookingSheetName}.`,
+                targetSheets: [preset.resourceSheetName, preset.bookingSheetName],
+                enabled: true,
+              },
+              {
+                name: "create_booking",
+                label: "Simpan Booking Baru",
+                description: `Mencatat pelanggan dan baris transaksi baru ke tab ${preset.bookingSheetName}.`,
+                targetSheets: [preset.customerSheetName, preset.bookingSheetName],
+                enabled: true,
+              },
+              {
+                name: "update_status",
+                label: "Ubah Status atau Batalkan",
+                description: `Memperbarui status transaksi pada tab ${preset.bookingSheetName}.`,
+                targetSheets: [preset.bookingSheetName],
+                enabled: true,
+              },
+            ],
+          },
+        };
+      });
+    },
+    []
+  );
+
   const updateBusinessProfile = useCallback((patch: Partial<BusinessProfile>) => {
     setWorkspaceState((prev) => ({
       ...prev,
@@ -404,7 +478,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     (input: SimulatedBookingInput): BookingRecord => {
       const current = hydrateClientSnapshot();
       const nextNum = current.bookings.length + 1;
-      const sewaId = `SW-${String(nextNum).padStart(3, "0")}`;
+      const preset = getCategoryPreset(current.businessProfile.category, current.businessProfile.customBusinessType, current.businessProfile.bookingUnit);
+      const sewaId = `${preset.bookingPrefix}-${String(nextNum).padStart(3, "0")}`;
       const matchedUnit = current.units.find((u) => u.unit_id === input.unit_id);
       const tarif = matchedUnit ? matchedUnit.tarif : 15000;
       const totalBiaya = input.total_biaya ?? tarif * input.durasi_jam;
@@ -453,7 +528,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         const newLog: ActivityLogItem = {
           id: `log_${Date.now()}`,
           action: "create_booking",
-          target: `Penyewaan (${sewaId})`,
+          target: `${preset.bookingSheetName} (${sewaId})`,
           timestampWib,
           status: "Berhasil",
         };
@@ -501,7 +576,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const cancelLog: ActivityLogItem = {
         id: `log_cancel_${Date.now()}`,
         action: "cancel_booking",
-        target: `Penyewaan (${target.sewa_id})`,
+        target: `${getCategoryPreset(prev.businessProfile.category, prev.businessProfile.customBusinessType, prev.businessProfile.bookingUnit).bookingSheetName} (${target.sewa_id})`,
         timestampWib,
         status: "Berhasil",
       };
@@ -592,6 +667,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ...state,
       isHydrated,
+      activePreset,
       sheets,
       completedStepsCount,
       isReadyToPublish,
@@ -608,6 +684,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       publishBot,
       unpublishBot,
       updateBusinessProfile,
+      applyCategoryPreset,
       updateAgentConfig,
       addSimulatedBooking,
       cancelBooking,
@@ -622,6 +699,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       isHydrated,
+      activePreset,
       sheets,
       completedStepsCount,
       isReadyToPublish,
@@ -638,6 +716,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       publishBot,
       unpublishBot,
       updateBusinessProfile,
+      applyCategoryPreset,
       updateAgentConfig,
       addSimulatedBooking,
       cancelBooking,

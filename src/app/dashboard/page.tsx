@@ -41,6 +41,7 @@ export default function DashboardPage() {
     isBotPublished,
     completedStepsCount,
     businessProfile,
+    activePreset,
     sheets,
     bookings,
     activityLogs,
@@ -67,7 +68,7 @@ export default function DashboardPage() {
       eyebrow: "Langkah 2 dari 4",
       heading: "Lanjut: Review Struktur Data",
       description:
-        "Pastikan kolom dan relasi foreign key antara tab Data_PS, Pelanggan, dan Penyewaan sudah sesuai sebelum bot membaca data.",
+        `Pastikan kolom dan relasi foreign key antara tab ${activePreset.resourceSheetName}, ${activePreset.customerSheetName}, dan ${activePreset.bookingSheetName} sudah sesuai sebelum bot membaca data.`,
       ctaLabel: "Review Struktur Data",
       ctaHref: "/schema/default",
     };
@@ -210,7 +211,7 @@ export default function DashboardPage() {
             <Card className="flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-[#6E6E73]">
-                  Unit Tersedia
+                  {activePreset.resourceMetricTitle}
                 </span>
                 <GameController
                   size={20}
@@ -221,12 +222,12 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold tracking-tight text-[#1D1D1F]">
-                  {availableUnitsCount} / {totalUnitsCount} unit
+                  {availableUnitsCount} / {totalUnitsCount} {activePreset.resourceMetricUnit}
                 </p>
                 <p className="mt-1 text-xs text-[#6E6E73]">
                   Dari tab{" "}
                   <span className="font-mono font-medium text-[#1D1D1F]">
-                    Data_PS
+                    {activePreset.resourceSheetName}
                   </span>
                 </p>
               </div>
@@ -235,7 +236,7 @@ export default function DashboardPage() {
             <Card className="flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-[#6E6E73]">
-                  Booking Aktif
+                  {activePreset.bookingMetricTitle}
                 </span>
                 <CalendarCheck
                   size={20}
@@ -251,7 +252,7 @@ export default function DashboardPage() {
                 <p className="mt-1 text-xs text-[#6E6E73]">
                   Dari tab{" "}
                   <span className="font-mono font-medium text-[#1D1D1F]">
-                    Penyewaan
+                    {activePreset.bookingSheetName}
                   </span>
                 </p>
               </div>
@@ -368,7 +369,7 @@ export default function DashboardPage() {
                       </thead>
                       <tbody className="divide-y divide-[#E5E5EA]">
                         {sheets.map((sheet) => {
-                          const isPenyewaan = sheet.name === "Penyewaan";
+                          const isPenyewaan = sheet.name === activePreset.bookingSheetName;
                           const needsReview = isPenyewaan && !isSchemaApproved;
                           const columnSummary = sheet.columns
                             .slice(0, 3)
@@ -458,7 +459,7 @@ export default function DashboardPage() {
                     <CardTitle>Booking Terbaru</CardTitle>
                     <CardDescription>
                       Transaksi terbaru dari tab{" "}
-                      <span className="font-mono text-[#1D1D1F]">Penyewaan</span>.
+                      <span className="font-mono text-[#1D1D1F]">{activePreset.bookingSheetName}</span>.
                     </CardDescription>
                   </div>
                   <Link
@@ -499,7 +500,7 @@ export default function DashboardPage() {
                                 {item.unit_id}
                               </td>
                               <td className="py-3.5 pr-4 text-sm text-[#1D1D1F]">
-                                {item.durasi_jam} jam
+                                {item.durasi_jam} {activePreset.unitLabel}
                               </td>
                               <td className="py-3.5 text-right">
                                 {item.status === "Aktif" ? (
@@ -583,7 +584,7 @@ export default function DashboardPage() {
                       </p>
                       <p className="mt-0.5 text-xs leading-relaxed text-[#6E6E73]">
                         Catat baris transaksi baru ke tab{" "}
-                        <span className="font-mono text-[#1D1D1F]">Penyewaan</span>.
+                        <span className="font-mono text-[#1D1D1F]">{activePreset.bookingSheetName}</span>.
                       </p>
                     </div>
                   </li>

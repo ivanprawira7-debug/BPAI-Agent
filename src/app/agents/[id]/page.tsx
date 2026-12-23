@@ -59,6 +59,7 @@ const INITIAL_MINI_CHAT: MiniChatMessage[] = [
 export default function AgentConfigPage() {
   const {
     agentConfig,
+    activePreset,
     isAgentConfigured,
     availableUnitsCount,
     updateAgentConfig,
@@ -143,14 +144,14 @@ export default function AgentConfigPage() {
           id: `a_${Date.now()}`,
           role: "assistant",
           trace: toolsState.create_booking
-            ? "create_booking -> Penyewaan"
-            : "check_availability -> Data_PS",
+            ? `create_booking -> ${activePreset.bookingSheetName}`
+            : `check_availability -> ${activePreset.resourceSheetName}`,
           content: `${tonePrefix} Unit PS5-01 tersedia (${availableUnitsCount} unit kosong saat ini). Total biaya Rp30.000 untuk 2 jam. Mohon konfirmasi nama lengkap dan nomor HP aktif agar booking segera dicatat.`,
         }
       : {
           id: `a_${Date.now()}`,
           role: "assistant",
-          trace: "check_availability -> Data_PS",
+          trace: `check_availability -> ${activePreset.resourceSheetName}`,
           content: `${tonePrefix} Saat ini tersedia ${availableUnitsCount} unit siap pakai (PS5 Rp15.000/jam dan PS4 Pro Rp10.000/jam). Silakan sebutkan tipe konsol dan jam mulai yang diinginkan.`,
         };
 
@@ -176,13 +177,13 @@ export default function AgentConfigPage() {
     {
       key: "check_availability",
       title: "Cek Ketersediaan Unit",
-      meta: "Data_PS, Penyewaan",
+      meta: `${activePreset.resourceSheetName}, ${activePreset.bookingSheetName}`,
       description: "Memeriksa daftar konsol kosong sebelum menawarkan jam sewa.",
     },
     {
       key: "create_booking",
       title: "Catat Booking Baru",
-      meta: "Pelanggan, Penyewaan",
+      meta: `${activePreset.customerSheetName}, ${activePreset.bookingSheetName}`,
       description: "Menulis baris pelanggan dan transaksi booking baru ke Google Sheets.",
     },
     {

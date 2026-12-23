@@ -3,10 +3,11 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle, SignOut } from "@phosphor-icons/react";
+import { CheckCircle, SignOut, Table } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { useWorkspace } from "@/context/WorkspaceContext";
+import { getCategoryPreset, type BookingUnitType } from "@/lib/category-presets";
 
 const CATEGORY_OPTIONS = [
   { value: "Rental PlayStation", label: "Rental PlayStation" },
@@ -14,6 +15,12 @@ const CATEGORY_OPTIONS = [
   { value: "Barbershop & Salon", label: "Barbershop & Salon" },
   { value: "Sewa Kamera & Alat", label: "Sewa Kamera & Alat" },
   { value: "Usaha Jasa Lainnya", label: "Usaha Jasa Lainnya" },
+];
+
+const BOOKING_UNIT_OPTIONS: Array<{ value: BookingUnitType; label: string }> = [
+  { value: "jam", label: "Per Jam" },
+  { value: "hari", label: "Per Hari" },
+  { value: "sesi", label: "Per Sesi / Layanan" },
 ];
 
 const TIMEZONE_OPTIONS = [
@@ -32,33 +39,60 @@ function computeInitials(name: string): string {
 
 export default function BusinessOnboardingPage() {
   const router = useRouter();
-  const { resetDemo, updateBusinessProfile } = useWorkspace();
+  const { applyCategoryPreset, updateBusinessProfile } = useWorkspace();
 
   const [businessName, setBusinessName] = useState("Rental PS Nusantara");
   const [category, setCategory] = useState("Rental PlayStation");
+  const [customBusinessType, setCustomBusinessType] = useState("");
+  const [bookingUnit, setBookingUnit] = useState<BookingUnitType>("sesi");
   const [openTime, setOpenTime] = useState("09:00");
   const [closeTime, setCloseTime] = useState("23:00");
   const [timezone, setTimezone] = useState("WIB (UTC+7)");
   const [description, setDescription] = useState("");
   const [nameError, setNameError] = useState<string | undefined>(undefined);
+  const [customTypeError, setCustomTypeError] = useState<string | undefined>(undefined);
+
+  const isCustomCategory = category === "Usaha Jasa Lainnya";
+  const previewPreset = getCategoryPreset(category, customBusinessType, bookingUnit);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    let hasError = false;
+
     if (businessName.trim().length < 2) {
       setNameError("Nama usaha minimal 2 karakter.");
-      return;
+      hasError = true;
+    } else {
+      setNameError(undefined);
     }
 
-    setNameError(undefined);
+    if (isCustomCategory && customBusinessType.trim().length < 2) {
+      setCustomTypeError("Tuliskan jenis usaha spesifik Anda (contoh: Studio Foto).");
+      hasError = true;
+    } else {
+      setCustomTypeError(undefined);
+    }
+
+    if (hasError) return;
+
     const shortZone = timezone.split(" ")[0] || "WIB";
 
-    // Mulai dari state awal 0/4 Empty State lalu simpan profil usaha baru
-    resetDemo();
+    applyCategoryPreset(category, {
+      businessName: businessName.trim(),
+      customBusinessType: isCustomCategory ? customBusinessType.trim() : undefined,
+      bookingUnit: isCustomCategory ? bookingUnit : previewPreset.unitLabel,
+      resetProgress: true,
+    });
+
     updateBusinessProfile({
       name: businessName.trim(),
       initials: computeInitials(businessName),
       category,
+      openTime,
+      closeTime,
+      timezone,
       operatingHours: `${openTime} - ${closeTime} ${shortZone}`,
+      description: description.trim() || undefined,
     });
 
     router.push("/dashboard");
@@ -66,7 +100,6 @@ export default function BusinessOnboardingPage() {
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col">
-      {/* Topbar Putih 64px */}
       <header className="sticky top-0 z-20 flex h-[64px] items-center justify-between gap-4 border-b border-[#E5E5EA] bg-[#FFFFFF] px-4 sm:px-6">
         <Link href="/" className="inline-flex items-center gap-2.5">
           <span
@@ -80,7 +113,6 @@ export default function BusinessOnboardingPage() {
           </span>
         </Link>
 
-        {/* Indikator 2 Langkah */}
         <ol
           aria-label="Tahap pendaftaran"
           className="hidden items-center gap-3 text-xs font-semibold sm:flex"
@@ -104,9 +136,7 @@ export default function BusinessOnboardingPage() {
         </Link>
       </header>
 
-      {/* Kartu Form Terpusat */}
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
-        {/* Indikator ringkas mobile */}
         <div className="mb-4 flex items-center gap-2.5 text-xs font-semibold sm:hidden">
           <span className="inline-flex items-center gap-1 text-[#1B7A32]">
             <CheckCircle size={15} weight="fill" aria-hidden="true" />
@@ -123,7 +153,7 @@ export default function BusinessOnboardingPage() {
             Lengkapi Profil Bisnis Anda
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-[#6E6E73]">
-            Informasi ini dipakai oleh AI Agent untuk menjawab pertanyaan jam operasional dan konteks layanan usaha Anda di Telegram.
+            Kategori usaha akan menyesuaikan template Google Sheets, kolom relasi, dan aturan bawaan AI Agent Anda.
           </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-5">
@@ -144,9 +174,55 @@ export default function BusinessOnboardingPage() {
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               options={CATEGORY_OPTIONS}
-              helperText="Menentukan contoh struktur kolom dan aturan booking bawaan."
+              helperText="Menentukan struktur tab spreadsheet dan aturan booking bawaan."
               required
             />
+
+            {/* Field Kondisional khusus Usaha Jasa Lainnya */}
+            {isCustomCategory && (
+              <div className="grid grid-cols-1 gap-4 rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] p-4 sm:grid-cols-2">
+                <Input
+                  id="onboarding-custom-type"
+                  label="Jenis Usaha Spesifik"
+                  type="text"
+                  value={customBusinessType}
+                  onChange={(e) => setCustomBusinessType(e.target.value)}
+                  placeholder="Contoh: Studio Foto, Service AC"
+                  error={customTypeError}
+                  required
+                />
+                <Select
+                  id="onboarding-booking-unit"
+                  label="Satuan Booking Utama"
+                  value={bookingUnit}
+                  onChange={(e) => setBookingUnit(e.target.value as BookingUnitType)}
+                  options={BOOKING_UNIT_OPTIONS}
+                  required
+                />
+              </div>
+            )}
+
+            {/* Pratinjau Struktur 3 Tab sesuai Kategori */}
+            <div className="rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] px-4 py-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#1D1D1F]">
+                <Table size={15} weight="regular" aria-hidden="true" className="text-[#007AFF]" />
+                <span>Pratinjau 3 tab template: {previewPreset.templateTitle}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[
+                  previewPreset.resourceSheetName,
+                  previewPreset.customerSheetName,
+                  previewPreset.bookingSheetName,
+                ].map((tab) => (
+                  <span
+                    key={tab}
+                    className="rounded-[8px] border border-[#E5E5EA] bg-[#FFFFFF] px-2.5 py-1 font-mono text-xs font-medium text-[#1D1D1F]"
+                  >
+                    {tab}
+                  </span>
+                ))}
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Input
@@ -181,7 +257,7 @@ export default function BusinessOnboardingPage() {
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Contoh: Penyewaan PS4 Pro dan PS5 VIP dengan TV 55 inci, melayani booking per jam dan paket harian."
+              placeholder="Contoh: Melayani booking harian dan per jam melalui Telegram."
             />
 
             <div className="pt-1">
