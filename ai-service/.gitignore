@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Catatan belajar pribadi & simulator Excel lokal (tidak ikut di-push ke repo tim)
+docs/PANDUAN_BELAJAR_*.md
+docs/KAMUS_VARIABEL_PROYEK.md
+scripts/
+sample_data/
+tests/test_local_simulator.py
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
