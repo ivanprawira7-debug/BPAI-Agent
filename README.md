@@ -2,7 +2,7 @@
 
 BPAI Agent adalah prototipe aplikasi web untuk membantu pemilik UMKM merancang dan menguji bot pemesanan Telegram dengan Google Sheets sebagai sumber data. Pemilik usaha dapat mencoba alur pelanggan dari menanyakan ketersediaan sampai membuat atau membatalkan pesanan, lalu melihat dampaknya pada tabel dan riwayat aktivitas.
 
-**Tahap 1 di branch integrasi-backend** menghubungkan halaman Simulasi Chat ke FastAPI. Python menjalankan aturan demo lokal dengan LLM_PROVIDER=mock. Browser menyimpan transaksi. Login Google, sesi, dan profil bisnis menggunakan MySQL. Koneksi Sheets, Telegram dan publikasi bot masih berupa simulasi.
+**Tahap 1 di branch integrasi-backend** menghubungkan halaman Simulasi Chat ke FastAPI. Python menjalankan aturan demo lokal dengan LLM_PROVIDER=mock. Browser menyimpan transaksi. Login Google, sesi, dan profil bisnis menggunakan MySQL. Google Sheets memakai akun pemilik dan file dari Google Picker. Telegram, publikasi bot dan booking simulator masih berupa simulasi.
 
 ## Menjalankan kedua layanan di Windows
 
@@ -23,6 +23,15 @@ ai-service\.venv\Scripts\python.exe -m pip install -e "./ai-service[dev]"
 4. Jalankan `npm.cmd run dev` dari root. Buka [Login](http://localhost:3000/login) dan pilih **Lanjutkan dengan Google**. Akun dibuat otomatis. Lengkapi profil usaha, cek email di Pengaturan, lalu keluar dan masuk kembali. Sesi berlaku tujuh hari atau sampai logout. Login hanya meminta openid, email dan profile.
 5. Setelah login, buka [Simulasi Chat](http://localhost:3000/simulator). Periksa [health](http://127.0.0.1:8001/health) dan [Swagger UI](http://127.0.0.1:8001/docs) jika perlu. Ctrl+C menghentikan kedua layanan. Mulai ulang setelah mengubah kode Python atau .env.
 
+### Google Sheets milik pemilik
+
+- Gunakan proyek OAuth yang sama dengan login. Aktifkan Google Sheets API dan Google Picker API. Daftarkan origin JavaScript situs (contoh `http://localhost:3000`). Koneksi memakai callback login yang sudah terdaftar, yaitu `/api/auth/callback/google`. Akun Google harus sama dengan identitas login.
+- Buka [Integrasi Google Sheets](http://localhost:3000/integrations/sheets), tekan **Hubungkan Google Sheets**, setujui akses, lalu tekan **Pilih Google Sheets**. Izin drive.file berlaku untuk file yang dipilih atau dibuat lewat aplikasi. Tahap ini hanya membaca metadata dan baris pertama setiap tab. Gunakan **Baca Ulang** setelah mengubah judul kolom. Pilih Ganti Spreadsheet untuk mengganti file aktif.
+- Nomor proyek diambil dari awalan numerik GOOGLE_CLIENT_ID. Jika perlu, tentukan NEXT_PUBLIC_GOOGLE_PROJECT_NUMBER. Untuk konfigurasi Google Picker sesuai [panduan Google](https://developers.google.com/workspace/drive/picker/guides/overview), gunakan NEXT_PUBLIC_GOOGLE_PICKER_API_KEY. Batasi key browser ke Google Picker API dan origin HTTP/HTTPS BPAI. Client secret tetap di server. Bila browser menolak Picker tanpa key, buat browser key dari proyek yang sama dan restart Next.js.
+- MySQL menyimpan referensi koneksi dan file per workspace. Refresh token tersimpan terenkripsi dengan AES-256-GCM di direktori privat `.bpai-private` yang diabaikan Git. Mode development membuat kunci lokal otomatis. Untuk produksi, gunakan GOOGLE_TOKEN_ENCRYPTION_KEY berupa 32 byte acak dalam Base64 dan volume privat persisten yang tersedia pada semua instance Next.js. Jangan letakkan direktori tersebut di public atau membagikannya. Jika token hilang, lakukan Perbarui Izin.
+- **Putuskan Koneksi** menghapus token tersimpan BPAI dan menonaktifkan file yang dipilih. File asli tetap berada di Google. Untuk menghapus grant Google secara menyeluruh gunakan [izin akun Google](https://myaccount.google.com/connections). Penghapusan menyeluruh dapat memengaruhi koneksi lain dari aplikasi yang sama.
+- Uji pada spreadsheet dengan beberapa tab, termasuk tab kosong. Periksa hasil pratinjau dan muat ulang halaman, lalu coba login kembali. Coba batalkan Picker dan pastikan pilihan lama bertahan. Status Google aktif disimpan di server, sedangkan simulator menggunakan data lokal dan tidak menulis ke file operasional.
+
 ### Alur pesan
 
 1. Browser mengirim pesan, maksimal 30 pesan sebelumnya, instruksi, fitur aktif, data unit dan ringkasan booking tanpa identitas pelanggan ke POST /api/chat.
@@ -40,8 +49,8 @@ Layanan juga menyediakan endpoint untuk analisis tabel, deteksi perubahan strukt
 
 1. **Masuk atau daftar** — /login dan /register menggunakan Google. Pengguna tanpa profil usaha diarahkan ke /onboarding/business, pemilik dengan profil aktif menuju /dashboard.
 2. **Buat profil** — Di /onboarding/business, isi nama, kategori, satuan pemesanan dan zona waktu. Pilihan kategori mencakup rental PlayStation, lapangan atau ruang, barbershop atau salon, kamera atau alat, dan jasa lainnya. Kategori menentukan istilah tabel, awalan kode booking dan contoh yang ditampilkan.
-3. **Siapkan sumber data** — Di /integrations/sheets, hubungkan akun Google demo, lalu pilih spreadsheet yang sudah ada atau templat. Animasi analisis berjalan dengan timer dan menggunakan struktur contoh.
-4. **Tinjau struktur** — Di /schema/default, periksa kolom dan hubungan antartabel. Pada contoh rental, satu transaksi Penyewaan mengacu ke satu pelanggan melalui pelanggan_id dan satu unit Data_PS melalui unit_id. Persetujuan membuka /agents/default.
+3. **Pilih sumber data** — Di /integrations/sheets, setujui akses akun pemilik lalu pilih satu spreadsheet dengan Google Picker. Aplikasi membaca nama tab dan header dari baris pertama.
+4. **Tinjau kolom** — Di /schema/default periksa header nyata. Khusus data demo, halaman ini menyediakan contoh relasi dan persetujuan skema.
 5. **Atur agen** — Simpan konfigurasi agen dan coba percakapan singkat di halaman AI Agent. Gunakan /simulator untuk melihat perubahan pada data transaksi. Simulator utama mengirim pesan ke Python.
 6. **Coba publikasi** — Di /integrations/telegram, gunakan data uji untuk mencoba verifikasi dan publikasi. Status publikasi ditampilkan di aplikasi. Tautan t.me membuka Telegram sesuai nama bot yang dimasukkan. Publikasi lokal belum mendaftarkan webhook Telegram.
 7. **Pantau hasil** — Kembali ke /dashboard untuk melihat progres konfigurasi, aktivitas dan notifikasi. Gunakan /settings untuk mengubah profil, memutus integrasi demo atau mengatur ulang ruang kerja.

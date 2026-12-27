@@ -1,11 +1,15 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { savedSource } from "@/lib/server/sheets-account";
 import { requireOwner } from "@/lib/server/session";
 import { WorkspaceProvider } from "@/context/WorkspaceContext";
 
 async function OwnerArea({ children }: { children: React.ReactNode }) {
-  const { user, workspace } = await requireOwner();
+  const { user, workspace, googleSubject } = await requireOwner();
   if (!workspace) redirect("/onboarding/business");
+  const source = googleSubject ? await savedSource({
+    workspaceId: workspace.id, connectedById: user.id, googleSubject, email: user.email,
+  }) : { email: user.email, connected: false, file: null };
   const profile = {
     id: workspace.id.toString(),
     name: workspace.nama,
@@ -19,7 +23,7 @@ async function OwnerArea({ children }: { children: React.ReactNode }) {
     ownerName: user.nama,
     ownerEmail: user.email,
   };
-  return <WorkspaceProvider key={profile.id} profile={profile}>{children}</WorkspaceProvider>;
+  return <WorkspaceProvider key={profile.id} profile={profile} sheetsSource={source}>{children}</WorkspaceProvider>;
 }
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {

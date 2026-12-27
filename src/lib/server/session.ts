@@ -20,6 +20,7 @@ export async function currentOwner() {
       expiresAt: true, revokedAt: true,
       user: { select: {
         id: true, nama: true, email: true, status: true,
+        userIdentities: { where: { provider: "google" }, take: 1, select: { subject: true } },
         workspaces: { where: { status: "active" }, orderBy: { id: "asc" }, take: 1,
           select: { id: true, nama: true, kategori: true, kategoriKhusus: true,
             deskripsi: true, timezone: true, satuan: true, kota: true, telepon: true } },
@@ -27,8 +28,8 @@ export async function currentOwner() {
     },
   });
   if (!session || session.revokedAt || session.expiresAt <= new Date() || session.user.status !== "active") return null;
-  const { workspaces, ...user } = session.user;
-  return { user, workspace: workspaces[0] };
+  const { workspaces, userIdentities, ...user } = session.user;
+  return { user, workspace: workspaces[0], googleSubject: userIdentities[0]?.subject };
 }
 
 export async function requireOwner() {

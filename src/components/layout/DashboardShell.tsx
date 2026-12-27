@@ -336,6 +336,7 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
     unreadNotificationsCount,
     markAllNotificationsRead,
     loadConnectedDemo,
+    sheetsSource,
     resetDemo,
   } = useWorkspace();
 
@@ -641,6 +642,8 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                     <button
                       type="button"
                       role="menuitem"
+                      disabled={sheetsSource.connected}
+                      title={sheetsSource.connected ? "Putuskan koneksi Google sebelum menggunakan data demo." : undefined}
                       onClick={() => {
                         loadConnectedDemo();
                         setWorkspaceMenuOpen(false);
@@ -648,7 +651,7 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                       className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-sm font-medium text-[#0066D6] hover:bg-[#E8F2FF] transition-colors"
                     >
                       <Database size={18} weight="regular" aria-hidden="true" className="shrink-0 text-[#007AFF]" />
-                      <span>Isi Data Demo Terhubung</span>
+                      <span>{sheetsSource.connected ? "Google aktif · demo nonaktif" : "Isi Data Demo Terhubung"}</span>
                     </button>
                     <button
                       type="button"

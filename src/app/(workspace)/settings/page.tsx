@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { saveWorkspace } from "@/lib/workspace-profile";
+import { requestSheets, sheetsMessage } from "@/lib/sheets-client";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getCategoryPreset, type BookingUnitType } from "@/lib/category-presets";
 
@@ -54,6 +55,7 @@ export default function SettingsPage() {
   const {
     businessProfile,
     isSheetsConnected,
+    sheetsSource,
     isTelegramConnected,
     isBotPublished,
     apiKeys,
@@ -172,10 +174,20 @@ export default function SettingsPage() {
   }
 
 
-  function handleConfirmDisconnect() {
+  async function handleConfirmDisconnect() {
+    if (sheetsSource.connected) {
+      try {
+        await requestSheets("DELETE");
+      } catch (error) {
+        setDisconnectModalOpen(false);
+        showNotice(sheetsMessage(error));
+        return;
+      }
+    }
     disconnectIntegrations();
     setDisconnectModalOpen(false);
-    showNotice("Koneksi Google Sheets dan Telegram Bot telah diputuskan.");
+    showNotice("Koneksi lokal Google Sheets dan simulasi Telegram telah diputuskan.");
+    router.refresh();
   }
 
   function handleConfirmDeleteWorkspace() {
@@ -387,7 +399,7 @@ export default function SettingsPage() {
                         Google Sheets
                       </p>
                       <p className="text-xs text-[#6E6E73]">
-                        {isSheetsConnected ? "Terhubung" : "Belum terhubung"}
+                        {sheetsSource.file?.title ?? (sheetsSource.connected ? "Akun terhubung, pilih file" : isSheetsConnected ? "Demo" : "Belum terhubung")}
                       </p>
                     </div>
                   </div>
@@ -462,7 +474,7 @@ export default function SettingsPage() {
                     Putuskan Koneksi
                   </p>
                   <p className="text-xs leading-relaxed text-[#6E6E73]">
-                    Mencabut koneksi Google Sheets dan menonaktifkan webhook Telegram Bot tanpa menghapus profil bisnis.
+                    Menghapus akses Sheets yang disimpan aplikasi dan menghentikan simulasi Telegram. File Google Anda tetap tersimpan.
                   </p>
                   <div>
                     <Button
@@ -481,7 +493,7 @@ export default function SettingsPage() {
                     Reset Data Demo
                   </p>
                   <p className="text-xs leading-relaxed text-[#6E6E73]">
-                    Mereset seluruh pengaturan workspace ke kondisi awal (0/4). File Google Sheets asli di Google Drive Anda tidak ikut terhapus.
+                    Mengembalikan data demo di browser ini ke kondisi awal. Profil bisnis dan koneksi Sheets tetap tersimpan.
                   </p>
                   <div>
                     <Button
@@ -515,7 +527,7 @@ export default function SettingsPage() {
               Putuskan Koneksi Integrasi?
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
-              Bot Telegram akan berhenti membalas pesan otomatis dan akses Google Sheets akan dicabut sementara sampai Anda menghubungkannya lagi.
+              BPAI akan menghapus token Sheets yang tersimpan dan menghentikan simulasi Telegram. File asli dan login Google tetap tersedia. Izin aplikasi dapat dicabut di pengaturan akun Google.
             </p>
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <Button
@@ -550,7 +562,7 @@ export default function SettingsPage() {
               Reset Data Demo?
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
-              Data simulasi di browser ini akan kembali ke kondisi awal (0/4). Akun Google dan profil bisnis Anda tetap tersimpan.{" "}
+              Data simulasi di browser ini akan kembali ke kondisi awal. Koneksi Sheets tetap tersimpan. Akun Google dan profil bisnis Anda tetap tersimpan.{" "}
               <strong className="font-semibold text-[#1D1D1F]">
                 File Google Sheets asli di Google Drive Anda tidak ikut terhapus.
               </strong>

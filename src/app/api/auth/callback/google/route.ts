@@ -1,3 +1,4 @@
+import { finishSheetsConsent } from "@/lib/server/sheets-consent";
 import { NextRequest, NextResponse } from "next/server";
 import { flowCookie, googleClient } from "@/lib/server/google";
 import { cookieOptions, origin, sessionName, signInGoogle } from "@/lib/server/session";
@@ -12,6 +13,7 @@ function finish(path: string) {
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams;
+  if (query.get("state")?.startsWith("sheets.")) return finishSheetsConsent(request);
   const flow = request.cookies.get(flowCookie)?.value;
   const state = query.get("state");
   if (!flow || !state) return finish("/login?error=expired");

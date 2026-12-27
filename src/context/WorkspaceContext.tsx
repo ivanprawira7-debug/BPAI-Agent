@@ -1,5 +1,6 @@
 "use client";
 
+import type { SheetsSource } from "@/lib/sheets";
 import React, { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { getCategoryPreset, type BookingUnitType, type CategoryPreset } from "@/lib/category-presets";
 import {
@@ -47,6 +48,7 @@ export interface SimulatedBookingInput {
 }
 
 interface PersistedWorkspaceState extends WorkspaceProgressState {
+  explicitDemo?: boolean;
   businessProfile: BusinessProfile;
   units: PSUnit[];
   customers: CustomerRecord[];
@@ -70,8 +72,7 @@ interface WorkspaceContextValue extends PersistedWorkspaceState {
   totalUnitsCount: number;
   activeBookingsCount: number;
   totalCustomersCount: number;
-  setGoogleConnected: (connected: boolean) => void;
-  setSheetsConnected: (connected: boolean) => void;
+  sheetsSource: SheetsSource;
   setSchemaApproved: (approved: boolean) => void;
   setAgentConfigured: (configured: boolean) => void;
   setTelegramConnected: (connected: boolean) => void;
@@ -220,6 +221,11 @@ function createWorkspaceStore(profile: OwnerProfile) {
         clientSnapshot = {
           ...fallback,
           ...parsed,
+          // Hanya demo eksplisit boleh memulihkan status simulasi lama.
+          isGoogleConnected: parsed.explicitDemo === true,
+          isSheetsConnected: parsed.explicitDemo === true,
+          isSchemaApproved: parsed.explicitDemo === true && parsed.isSchemaApproved === true,
+          isBotPublished: parsed.explicitDemo === true && parsed.isBotPublished === true,
           businessProfile: parsed.businessProfile
             ? { ...fallback.businessProfile, ...parsed.businessProfile, ...profile }
             : fallback.businessProfile,
@@ -314,14 +320,29 @@ function subscribeHydration() {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
 
-export function WorkspaceProvider({ children, profile }: { children: React.ReactNode; profile: OwnerProfile }) {
+export function WorkspaceProvider({ children, profile, sheetsSource }: {
+  children: React.ReactNode; profile: OwnerProfile; sheetsSource: SheetsSource
+}) {
   const store = useMemo(() => createWorkspaceStore(profile), [profile]);
   const { subscribeWorkspace, getClientSnapshot, getServerSnapshot } = store;
-  const state = useSyncExternalStore(
+  const demo = useSyncExternalStore(
     subscribeWorkspace,
     getClientSnapshot,
     getServerSnapshot
   );
+  const state = useMemo(() => {
+    if (!sheetsSource.connected) return demo;
+    return {
+      ...demo,
+      isGoogleConnected: true, isSheetsConnected: !!sheetsSource.file,
+      isSchemaApproved: false, isAgentConfigured: false, isBotPublished: false,
+      businessProfile: {
+        ...demo.businessProfile,
+        spreadsheetTitle: sheetsSource.file?.title ?? "",
+        spreadsheetId: sheetsSource.file?.id ?? "",
+      },
+    };
+  }, [demo, sheetsSource]);
   const isHydrated = useSyncExternalStore(
     subscribeHydration,
     () => true,
@@ -373,27 +394,6 @@ export function WorkspaceProvider({ children, profile }: { children: React.React
 
   const totalCustomersCount = state.customers.length;
 
-  const setGoogleConnected = useCallback((connected: boolean) => {
-    store.setWorkspaceState((prev) => ({
-      ...prev,
-      isGoogleConnected: connected,
-      isSheetsConnected: connected ? prev.isSheetsConnected : false,
-      isSchemaApproved: connected ? prev.isSchemaApproved : false,
-      isBotPublished: connected ? prev.isBotPublished : false,
-    }));
-  }, [store]);
-
-  const setSheetsConnected = useCallback((connected: boolean) => {
-    store.setWorkspaceState((prev) => ({
-      ...prev,
-      isGoogleConnected: connected ? true : prev.isGoogleConnected,
-      isSheetsConnected: connected,
-      isSchemaApproved: connected ? prev.isSchemaApproved : false,
-      isBotPublished: connected ? prev.isBotPublished : false,
-      lastSyncedAt: connected ? "Baru saja" : prev.lastSyncedAt,
-    }));
-  }, [store]);
-
   const setSchemaApproved = useCallback((approved: boolean) => {
     store.setWorkspaceState((prev) => ({
       ...prev,
@@ -422,7 +422,7 @@ export function WorkspaceProvider({ children, profile }: { children: React.React
   const publishBot = useCallback(() => {
     store.setWorkspaceState((prev) => {
       const ready =
-        prev.isSheetsConnected &&
+        !sheetsSource.connected && prev.isSheetsConnected &&
         prev.isSchemaApproved &&
         prev.isAgentConfigured &&
         prev.isTelegramConnected;
@@ -444,7 +444,7 @@ export function WorkspaceProvider({ children, profile }: { children: React.React
         notifications: [publishNotification, ...prev.notifications],
       };
     });
-  }, [store]);
+  }, [store, sheetsSource.connected]);
 
   const unpublishBot = useCallback(() => {
     store.setWorkspaceState((prev) => ({
@@ -639,6 +639,7 @@ export function WorkspaceProvider({ children, profile }: { children: React.React
   const disconnectIntegrations = useCallback(() => {
     store.setWorkspaceState((prev) => ({
       ...prev,
+      explicitDemo: false,
       isGoogleConnected: false,
       isSheetsConnected: false,
       isSchemaApproved: false,
@@ -675,6 +676,7 @@ export function WorkspaceProvider({ children, profile }: { children: React.React
       const fresh = store.createInitialState();
       return {
         ...fresh,
+        explicitDemo: true,
         isGoogleConnected: true,
         isSheetsConnected: true,
         isSchemaApproved: true,
@@ -711,8 +713,7 @@ export function WorkspaceProvider({ children, profile }: { children: React.React
       totalUnitsCount,
       activeBookingsCount,
       totalCustomersCount,
-      setGoogleConnected,
-      setSheetsConnected,
+      sheetsSource,
       setSchemaApproved,
       setAgentConfigured,
       setTelegramConnected,
@@ -743,8 +744,7 @@ export function WorkspaceProvider({ children, profile }: { children: React.React
       totalUnitsCount,
       activeBookingsCount,
       totalCustomersCount,
-      setGoogleConnected,
-      setSheetsConnected,
+      sheetsSource,
       setSchemaApproved,
       setAgentConfigured,
       setTelegramConnected,

@@ -34,6 +34,7 @@ interface BannerConfig {
 export default function DashboardPage() {
   const router = useRouter();
   const {
+    sheetsSource,
     isSheetsConnected,
     isSchemaApproved,
     isAgentConfigured,
@@ -54,13 +55,21 @@ export default function DashboardPage() {
   } = useWorkspace();
 
   let banner: BannerConfig;
-  if (!isSheetsConnected) {
+  if (sheetsSource.file) {
+    banner = {
+      eyebrow: "Langkah 2 dari 4",
+      heading: "Periksa struktur Google Sheets",
+      description: "Tinjau nama tab dan header dari " + sheetsSource.file.title + " sebelum memetakan aturan booking.",
+      ctaLabel: "Tinjau Struktur",
+      ctaHref: "/schema/default",
+    };
+  } else if (!isSheetsConnected) {
     banner = {
       eyebrow: "Langkah 1 dari 4",
-      heading: "Mulai: Hubungkan Google Sheets",
+      heading: sheetsSource.connected ? "Pilih spreadsheet operasional" : "Mulai: Hubungkan Google Sheets",
       description:
-        "Tautkan spreadsheet operasional Rental PS Nusantara agar BPAI Agent dapat membaca daftar unit, pelanggan, dan mencatat booking otomatis.",
-      ctaLabel: "Hubungkan Google Sheets",
+        "Pilih spreadsheet usaha Anda untuk melihat tab dan header kolom langsung dari Google Sheets.",
+      ctaLabel: sheetsSource.connected ? "Pilih Google Sheets" : "Hubungkan Google Sheets",
       ctaHref: "/integrations/sheets",
     };
   } else if (!isSchemaApproved) {
@@ -203,7 +212,7 @@ export default function DashboardPage() {
         </section>
 
         {/* Baris 4 Kartu Ringkasan Operasional (hanya saat Google Sheets terhubung) */}
-        {isSheetsConnected && (
+        {isSheetsConnected && !sheetsSource.file && (
           <section
             aria-label="Ringkasan operasional"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -319,8 +328,8 @@ export default function DashboardPage() {
                 <div>
                   <CardTitle>Struktur Sheet Terdeteksi</CardTitle>
                   <CardDescription>
-                    {isSheetsConnected
-                      ? `Tab aktif dari spreadsheet ${businessProfile.spreadsheetTitle}.`
+                    {sheetsSource.file ? "File Google Sheets milik usaha Anda." : isSheetsConnected
+                      ? `Contoh data: ${businessProfile.spreadsheetTitle}.`
                       : "Hubungkan spreadsheet usaha Anda agar struktur kolom terbaca otomatis."}
                   </CardDescription>
                 </div>
@@ -335,7 +344,13 @@ export default function DashboardPage() {
               </CardHeader>
 
               <CardContent>
-                {!isSheetsConnected ? (
+                {sheetsSource.file ? (
+                  <div className="py-4">
+                    <p className="break-words text-sm font-semibold">{sheetsSource.file.title}</p>
+                    <p className="mt-1 text-sm text-[#6E6E73]">Pratinjau menampilkan header baris pertama setiap tab. Transaksi simulasi tersimpan terpisah.</p>
+                    <Link href="/integrations/sheets" className="mt-4 inline-block text-sm font-semibold text-[#0066D6]">Buka pratinjau Google Sheets</Link>
+                  </div>
+                ) : !isSheetsConnected ? (
                   <div className="flex flex-col items-center justify-center py-8 text-center">
                     <div
                       aria-hidden="true"
@@ -452,7 +467,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* 2. Kartu Booking Terbaru (hanya saat Google Sheets terhubung) */}
-            {isSheetsConnected && (
+            {isSheetsConnected && !sheetsSource.file && (
               <Card>
                 <CardHeader className="flex-row items-center justify-between gap-3">
                   <div>
@@ -524,7 +539,9 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle>Alur Kerja Bot</CardTitle>
                 <CardDescription>
-                  Ringkasan proses otomatis saat pelanggan mengirim pesan booking lewat Telegram.
+                  {sheetsSource.file
+                    ? "Contoh alur untuk simulasi. Aplikasi belum menulis transaksi ke spreadsheet pilihan Anda."
+                    : "Ringkasan proses otomatis saat pelanggan mengirim pesan booking lewat Telegram."}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -675,8 +692,8 @@ export default function DashboardPage() {
                       Google Sheets
                     </p>
                     <div className="mt-1">
-                      {isSheetsConnected ? (
-                        <Badge variant="success">Terhubung</Badge>
+                      {sheetsSource.connected && !sheetsSource.file ? <Badge variant="info">Pilih file</Badge> : isSheetsConnected ? (
+                        <Badge variant="success">{sheetsSource.file ? "Terhubung" : "Demo"}</Badge>
                       ) : (
                         <Badge variant="neutral">Belum Terhubung</Badge>
                       )}
@@ -716,7 +733,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* 3. Kartu Aktivitas Bot Terbaru (hanya saat Google Sheets terhubung) */}
-            {isSheetsConnected && (
+            {isSheetsConnected && !sheetsSource.file && (
               <Card>
                 <CardHeader>
                   <CardTitle>Aktivitas Bot Terbaru</CardTitle>
