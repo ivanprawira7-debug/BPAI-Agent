@@ -50,7 +50,7 @@ export async function readSpreadsheet(token: string, id: string): Promise<Spread
   return {
     id, title: file.properties.title, timezone: file.properties.timeZone ?? "UTC",
     locale: file.properties.locale ?? "",
-    tabs: file.sheets.map(({ properties: tab }) => ({
+    tabs: grids.map(({ properties: tab }) => ({
       gid: tab.sheetId ?? 0, title: tab.title, headers: headers.get(tab.sheetId ?? 0) ?? [],
     })),
   };

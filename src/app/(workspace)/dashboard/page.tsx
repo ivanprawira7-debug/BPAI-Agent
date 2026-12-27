@@ -55,7 +55,7 @@ export default function DashboardPage() {
   } = useWorkspace();
 
   let banner: BannerConfig;
-  if (sheetsSource.file) {
+  if (sheetsSource.file && !isSchemaApproved) {
     banner = {
       eyebrow: "Langkah 2 dari 4",
       heading: "Periksa struktur Google Sheets",

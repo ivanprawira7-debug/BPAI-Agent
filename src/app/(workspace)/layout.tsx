@@ -1,15 +1,17 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { io } from "next/cache";
 import { savedSource } from "@/lib/server/sheets-account";
 import { requireOwner } from "@/lib/server/session";
 import { WorkspaceProvider } from "@/context/WorkspaceContext";
 
 async function OwnerArea({ children }: { children: React.ReactNode }) {
+  await io();
   const { user, workspace, googleSubject } = await requireOwner();
   if (!workspace) redirect("/onboarding/business");
   const source = googleSubject ? await savedSource({
     workspaceId: workspace.id, connectedById: user.id, googleSubject, email: user.email,
-  }) : { email: user.email, connected: false, file: null };
+  }) : { email: user.email, connected: false, file: null, schemaApproved: false };
   const profile = {
     id: workspace.id.toString(),
     name: workspace.nama,

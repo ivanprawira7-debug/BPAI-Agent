@@ -26,7 +26,9 @@ ai-service\.venv\Scripts\python.exe -m pip install -e "./ai-service[dev]"
 ### Google Sheets milik pemilik
 
 - Gunakan proyek OAuth yang sama dengan login. Aktifkan Google Sheets API dan Google Picker API. Daftarkan origin JavaScript situs (contoh `http://localhost:3000`). Koneksi memakai callback login yang sudah terdaftar, yaitu `/api/auth/callback/google`. Akun Google harus sama dengan identitas login.
-- Buka [Integrasi Google Sheets](http://localhost:3000/integrations/sheets), tekan **Hubungkan Google Sheets**, setujui akses, lalu tekan **Pilih Google Sheets**. Izin drive.file berlaku untuk file yang dipilih atau dibuat lewat aplikasi. Tahap ini hanya membaca metadata dan baris pertama setiap tab. Gunakan **Baca Ulang** setelah mengubah judul kolom. Pilih Ganti Spreadsheet untuk mengganti file aktif.
+- Buka [Integrasi Google Sheets](http://localhost:3000/integrations/sheets), tekan **Hubungkan Google Sheets**, setujui akses, lalu tekan **Pilih Google Sheets**. Izin drive.file berlaku untuk file yang dipilih atau dibuat lewat aplikasi. Pratinjau membaca metadata dan baris pertama setiap tab. Gunakan **Baca Ulang** setelah mengubah judul kolom. Pilih Ganti Spreadsheet untuk mengganti file aktif.
+- Di [Struktur Data](http://localhost:3000/schema/default), tekan **Analisis Struktur Sheet**. Next.js membaca maksimal 50 baris sampel per tab dan mengirimnya hanya ke Python AI Service melalui server. Python membuat profil, menyamarkan contoh data pelanggan sebelum mengirim ringkasannya ke Gemini, lalu mengembalikan usulan pemetaan. Hasil disimpan sebagai draft di MySQL (`schema_versions`, `worksheets`, `sheet_columns`, `sheet_relationships`). Owner dapat mengubah peran tab, makna kolom dan tipe data, lalu menyetujui. Persetujuan memeriksa ulang hash struktur Sheet. Analisis dan persetujuan tidak menulis ke Google Sheet; izin tulis per kolom tetap nonaktif.
+- Progres **Status Bot** membaca persetujuan skema dari MySQL untuk spreadsheet aktif. Sesudah disetujui, langkah Review Struktur Data bertambah menjadi selesai (2/4 bila Sheets sudah terhubung). Label bot tetap Draft sampai integrasi agen dan Telegram benar-benar siap.
 - Nomor proyek diambil dari awalan numerik GOOGLE_CLIENT_ID. Jika perlu, tentukan NEXT_PUBLIC_GOOGLE_PROJECT_NUMBER. Untuk konfigurasi Google Picker sesuai [panduan Google](https://developers.google.com/workspace/drive/picker/guides/overview), gunakan NEXT_PUBLIC_GOOGLE_PICKER_API_KEY. Batasi key browser ke Google Picker API dan origin HTTP/HTTPS BPAI. Client secret tetap di server. Bila browser menolak Picker tanpa key, buat browser key dari proyek yang sama dan restart Next.js.
 - MySQL menyimpan referensi koneksi dan file per workspace. Refresh token tersimpan terenkripsi dengan AES-256-GCM di direktori privat `.bpai-private` yang diabaikan Git. Mode development membuat kunci lokal otomatis. Untuk produksi, gunakan GOOGLE_TOKEN_ENCRYPTION_KEY berupa 32 byte acak dalam Base64 dan volume privat persisten yang tersedia pada semua instance Next.js. Jangan letakkan direktori tersebut di public atau membagikannya. Jika token hilang, lakukan Perbarui Izin.
 - **Putuskan Koneksi** menghapus token tersimpan BPAI dan menonaktifkan file yang dipilih. File asli tetap berada di Google. Untuk menghapus grant Google secara menyeluruh gunakan [izin akun Google](https://myaccount.google.com/connections). Penghapusan menyeluruh dapat memengaruhi koneksi lain dari aplikasi yang sama.
@@ -43,14 +45,14 @@ Untuk menjalankan layanan secara terpisah di Windows, gunakan `npm.cmd run dev:a
 
 ### Layanan Python lainnya
 
-Layanan juga menyediakan endpoint untuk analisis tabel, deteksi perubahan struktur, kompilasi agen dan evaluasi. Lihat [kontrak integrasi](ai-service/docs/FULLSTACK_CONTRACT.md) dan [panduan Python](ai-service/README.md). Integrasi simulator menggunakan konfigurasi demo langsung. Proses kompilasi skema produksi dan pengelolaan OAuth belum terhubung ke antarmuka.
+Layanan juga menyediakan endpoint untuk analisis tabel, deteksi perubahan struktur, kompilasi agen dan evaluasi. Lihat [kontrak integrasi](ai-service/docs/FULLSTACK_CONTRACT.md) dan [panduan Python](ai-service/README.md). Analisis dan persetujuan skema sudah terhubung ke UI; kompilasi agen produksi dan Telegram belum. Simulator masih menggunakan konfigurasi demo langsung.
 
 ## Alur pemilik usaha
 
 1. **Masuk atau daftar** — /login dan /register menggunakan Google. Pengguna tanpa profil usaha diarahkan ke /onboarding/business, pemilik dengan profil aktif menuju /dashboard.
 2. **Buat profil** — Di /onboarding/business, isi nama, kategori, satuan pemesanan dan zona waktu. Pilihan kategori mencakup rental PlayStation, lapangan atau ruang, barbershop atau salon, kamera atau alat, dan jasa lainnya. Kategori menentukan istilah tabel, awalan kode booking dan contoh yang ditampilkan.
 3. **Pilih sumber data** — Di /integrations/sheets, setujui akses akun pemilik lalu pilih satu spreadsheet dengan Google Picker. Aplikasi membaca nama tab dan header dari baris pertama.
-4. **Tinjau kolom** — Di /schema/default periksa header nyata. Khusus data demo, halaman ini menyediakan contoh relasi dan persetujuan skema.
+4. **Analisis dan tinjau kolom** — Di /schema/default analisis spreadsheet nyata, periksa dan koreksi pemetaan AI, lalu setujui draft skema.
 5. **Atur agen** — Simpan konfigurasi agen dan coba percakapan singkat di halaman AI Agent. Gunakan /simulator untuk melihat perubahan pada data transaksi. Simulator utama mengirim pesan ke Python.
 6. **Coba publikasi** — Di /integrations/telegram, gunakan data uji untuk mencoba verifikasi dan publikasi. Status publikasi ditampilkan di aplikasi. Tautan t.me membuka Telegram sesuai nama bot yang dimasukkan. Publikasi lokal belum mendaftarkan webhook Telegram.
 7. **Pantau hasil** — Kembali ke /dashboard untuk melihat progres konfigurasi, aktivitas dan notifikasi. Gunakan /settings untuk mengubah profil, memutus integrasi demo atau mengatur ulang ruang kerja.
@@ -90,7 +92,7 @@ if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 
 Mulai ulang server setelah mengubah .env.local. Nilai NEXT_PUBLIC terlihat di browser. Gunakan data uji dan simpan token rahasia di backend.
 
-Simulator selalu memanggil /api/chat. AI_SERVICE_URL bawaan http://127.0.0.1:8001. npm run dev menghasilkan INTERNAL_SERVICE_KEY acak bersama saat startup jika kosong. Jika menjalankan layanan terpisah, atur kunci privat yang sama minimal 16 karakter di .env.local dan ai-service/.env. Gunakan LLM_PROVIDER=mock seperti di [templat Python](ai-service/.env.example). Tidak diperlukan kunci Gemini.
+Simulator selalu memanggil /api/chat. AI_SERVICE_URL bawaan http://127.0.0.1:8001. npm run dev menghasilkan INTERNAL_SERVICE_KEY acak bersama saat startup jika kosong. Jika menjalankan layanan terpisah, atur kunci privat yang sama minimal 16 karakter di .env.local dan ai-service/.env. Analisis nyata menggunakan provider dari ai-service/.env; untuk Gemini isi `LLM_PROVIDER=gemini`, `LLM_DEFAULT_MODEL=gemini-3.5-flash-lite`, dan `GEMINI_API_KEY`. Google OAuth login dan kunci Gemini adalah kredensial terpisah.
 
 ## API lain
 

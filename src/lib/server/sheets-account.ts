@@ -36,7 +36,7 @@ export function connectionFor(owner: Owner, includeError = false) {
     select: { id: true, refreshTokenRef: true, scopes: true, spreadsheets: {
       where: { workspaceId, status: { not: "disconnected" } },
       orderBy: [{ lastCheckedAt: "desc" }, { id: "desc" }], take: 1,
-      select: { spreadsheetId: true, title: true },
+      select: { id: true, spreadsheetId: true, title: true },
     } },
   });
 }
@@ -44,7 +44,13 @@ export function connectionFor(owner: Owner, includeError = false) {
 export async function savedSource(owner: Owner): Promise<SheetsSource> {
   const connection = await connectionFor(owner);
   const file = connection?.spreadsheets[0];
-  return { email: owner.email, connected: !!connection, file: file ? { id: file.spreadsheetId, title: file.title } : null };
+  const version = file ? await db().schemaVersion.findFirst({
+    where: { workspaceId: owner.workspaceId, spreadsheetId: file.id },
+    orderBy: { versionNo: "desc" }, select: { status: true },
+  }) : null;
+  return { email: owner.email, connected: !!connection,
+    file: file ? { id: file.spreadsheetId, title: file.title } : null,
+    schemaApproved: version?.status === "approved" };
 }
 
 export async function connect(owner: Owner, scopes: string[], refreshToken?: string | null) {

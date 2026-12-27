@@ -83,7 +83,7 @@ export function SheetPreview({ initial, fileId }: { initial?: SpreadsheetPreview
             ))}
           </div>
           <p className="mt-4 text-xs leading-relaxed text-[#6E6E73]">
-            Hanya baris pertama yang dibaca sebagai header. Pemetaan AI dan penulisan booking belum aktif.
+            Pratinjau ini menampilkan baris pertama. Saat analisis dijalankan, AI dapat mencari header hingga baris kelima. Penulisan booking belum aktif.
           </p>
         </>}
       </CardContent>

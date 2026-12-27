@@ -88,6 +88,7 @@ async def test_rental_ps_format_a_pk_fk_pii_and_mapping() -> None:
 
     # Pastikan PII (nomor HP & email) disamarkan sebelum ke LLM
     pelanggan_cols = {c.original_name: c for c in ws_map["Pelanggan"].columns}
+    assert pelanggan_cols["nama_pelanggan"].sample_values_redacted[0] == "[disamarkan]"
     assert pelanggan_cols["no_hp"].data_type == ColumnDataType.PHONE
     assert pelanggan_cols["no_hp"].sample_values_redacted[0] == "0812****7890"
     assert pelanggan_cols["email"].data_type == ColumnDataType.EMAIL

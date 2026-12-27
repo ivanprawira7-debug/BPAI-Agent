@@ -11,7 +11,7 @@ import {
   Table,
   WarningCircle,
 } from "@phosphor-icons/react";
-import { SheetPreview } from "@/components/sheets/SheetPreview";
+import { SchemaAnalysis } from "@/components/sheets/SchemaAnalysis";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -90,19 +90,7 @@ export default function SchemaReviewPage() {
   if (sheetsSource.file) {
     return (
       <DashboardShell title="Struktur Data">
-        <div className="mx-auto flex max-w-5xl flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#0066D6]">Langkah 2 dari 4</p>
-              <h2 className="mt-1 break-all text-xl font-bold">{sheetsSource.file.title}</h2>
-              <p className="text-sm text-[#6E6E73]">Cocokkan tab dan header dengan file operasional Anda.</p>
-            </div>
-            <Link href="/integrations/sheets" className="text-sm font-semibold text-[#0066D6] hover:underline">
-              Kelola Google Sheets
-            </Link>
-          </div>
-          <SheetPreview key={sheetsSource.file.id} fileId={sheetsSource.file.id} />
-        </div>
+        <SchemaAnalysis key={sheetsSource.file.id} file={sheetsSource.file} />
       </DashboardShell>
     );
   }

@@ -150,7 +150,7 @@ def detect_headers_and_rows(ws: RawWorksheetInput) -> tuple[int, list[str], list
     return best_idx, detected_headers, data_rows
 
 
-def redact_sample_value(value: str, data_type: ColumnDataType) -> str:
+def redact_sample_value(value: str, data_type: ColumnDataType, header_name: str = "") -> str:
     """Menyamarkan informasi pribadi (PII) sebelum contoh nilai dikirim ke LLM."""
     val = value.strip()
     if data_type == ColumnDataType.PHONE:
@@ -162,6 +162,8 @@ def redact_sample_value(value: str, data_type: ColumnDataType) -> str:
         local, domain = val.split("@", 1)
         prefix = local[0] if local else "*"
         return f"{prefix}***@{domain}"
+    if re.search(r"pelanggan|customer|pemesan|penyewa|alamat|address|catatan|notes", header_name, re.IGNORECASE):
+        return "[disamarkan]"
     return val[:60]
 
 
@@ -348,7 +350,7 @@ def profile_spreadsheet(request: AnalyzeSpreadsheetRequest) -> SpreadsheetProfil
                 )
 
             redacted_samples = [
-                redact_sample_value(v, inferred_type)
+                redact_sample_value(v, inferred_type, ws.sheet_name + "." + header)
                 for v in unique_vals[:4]
                 if not v.startswith("=")
             ]

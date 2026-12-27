@@ -2,6 +2,7 @@ export type SheetsSource = {
   email: string;
   connected: boolean;
   file: { id: string; title: string } | null;
+  schemaApproved: boolean;
 };
 
 export type SpreadsheetPreview = {
