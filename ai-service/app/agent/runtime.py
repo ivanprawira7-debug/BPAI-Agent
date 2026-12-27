@@ -236,12 +236,23 @@ class AgentRuntime:
             )
 
             # Masukkan jejak tool call + hasil faktualnya agar LLM menyusun balasan final
+            original_call = next(
+                (call for call in llm_response.tool_calls if call.id == tc.tool_call_id),
+                None,
+            )
             messages.append(
                 LLMMessage(
                     role="assistant",
                     content="",
                     tool_calls=[
-                        LLMToolCall(id=tc.tool_call_id, name=tc.tool_name, arguments=tc.arguments)
+                        LLMToolCall(
+                            id=tc.tool_call_id,
+                            name=tc.tool_name,
+                            arguments=tc.arguments,
+                            thought_signature=(
+                                original_call.thought_signature if original_call else None
+                            ),
+                        )
                     ],
                 )
             )

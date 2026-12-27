@@ -141,7 +141,8 @@ async def test_gemini_provider_tool_calling_and_error_handling() -> None:
                                     "functionCall": {
                                         "name": "check_availability",
                                         "args": {"item_name": "PS5", "duration_hours": 3},
-                                    }
+                                    },
+                                    "thoughtSignature": "opaque-test-signature",
                                 }
                             ]
                         },
@@ -183,6 +184,15 @@ async def test_gemini_provider_tool_calling_and_error_handling() -> None:
     assert resp.has_tool_calls is True
     assert resp.tool_calls[0].name == "check_availability"
     assert resp.tool_calls[0].arguments == {"item_name": "PS5", "duration_hours": 3}
+    assert resp.tool_calls[0].thought_signature == "opaque-test-signature"
+    followup_contents = provider._to_gemini_contents(
+        [
+            LLMMessage(role="user", content="Sewa PS5 3 jam"),
+            LLMMessage(role="assistant", tool_calls=resp.tool_calls),
+            LLMMessage(role="tool", tool_name="check_availability", content='{"available": true}'),
+        ]
+    )
+    assert followup_contents[1]["parts"][0]["thoughtSignature"] == "opaque-test-signature"
 
     # Pastikan keyword yang tidak didukung Gemini sudah dibersihkan
     sent_params = captured_body["tools"][0]["functionDeclarations"][0]["parameters"]

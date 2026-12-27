@@ -37,6 +37,7 @@ class LLMToolCall(BaseModel):
     id: str = Field(..., min_length=1)
     name: str = Field(..., min_length=1)
     arguments: dict[str, Any] = Field(default_factory=dict)
+    thought_signature: str | None = None
 
 
 class LLMMessage(BaseModel):

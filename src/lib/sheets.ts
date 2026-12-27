@@ -3,6 +3,7 @@ export type SheetsSource = {
   connected: boolean;
   file: { id: string; title: string } | null;
   schemaApproved: boolean;
+  agentConfigured: boolean;
 };
 
 export type SpreadsheetPreview = {

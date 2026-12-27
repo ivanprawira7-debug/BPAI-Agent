@@ -46,11 +46,15 @@ export async function savedSource(owner: Owner): Promise<SheetsSource> {
   const file = connection?.spreadsheets[0];
   const version = file ? await db().schemaVersion.findFirst({
     where: { workspaceId: owner.workspaceId, spreadsheetId: file.id },
-    orderBy: { versionNo: "desc" }, select: { status: true },
+    orderBy: { versionNo: "desc" }, select: { id: true, status: true },
+  }) : null;
+  const agentVersion = version?.status === "approved" ? await db().agentVersion.findFirst({
+    where: { workspaceId: owner.workspaceId, schemaVersionId: version.id, status: "compiled" },
+    select: { id: true },
   }) : null;
   return { email: owner.email, connected: !!connection,
     file: file ? { id: file.spreadsheetId, title: file.title } : null,
-    schemaApproved: version?.status === "approved" };
+    schemaApproved: version?.status === "approved", agentConfigured: !!agentVersion };
 }
 
 export async function connect(owner: Owner, scopes: string[], refreshToken?: string | null) {

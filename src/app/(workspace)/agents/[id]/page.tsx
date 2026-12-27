@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Textarea } from "@/components/ui/Input";
 import { useWorkspace } from "@/context/WorkspaceContext";
+import { RealAgentSetup } from "@/components/agents/RealAgentSetup";
 import { type AgentConfig } from "@/lib/mock-data";
 import { cn } from "@/lib/cn";
 
@@ -57,6 +58,11 @@ const INITIAL_MINI_CHAT: MiniChatMessage[] = [
 ];
 
 export default function AgentConfigPage() {
+  const { sheetsSource } = useWorkspace();
+  return sheetsSource.file ? <RealAgentSetup /> : <DemoAgentConfig />;
+}
+
+function DemoAgentConfig() {
   const {
     agentConfig,
     activePreset,

@@ -335,7 +335,7 @@ export function WorkspaceProvider({ children, profile, sheetsSource }: {
     return {
       ...demo,
       isGoogleConnected: true, isSheetsConnected: !!sheetsSource.file,
-      isSchemaApproved: sheetsSource.schemaApproved, isAgentConfigured: false,
+      isSchemaApproved: sheetsSource.schemaApproved, isAgentConfigured: sheetsSource.agentConfigured,
       isTelegramConnected: false, isBotPublished: false,
       businessProfile: {
         ...demo.businessProfile,

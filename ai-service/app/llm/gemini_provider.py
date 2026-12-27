@@ -134,14 +134,12 @@ class GeminiProvider(BaseLLMProvider):
                 if msg.content:
                     parts.append({"text": msg.content})
                 for call in msg.tool_calls:
-                    parts.append(
-                        {
-                            "functionCall": {
-                                "name": call.name,
-                                "args": call.arguments,
-                            }
-                        }
-                    )
+                    part: dict[str, Any] = {
+                        "functionCall": {"name": call.name, "args": call.arguments}
+                    }
+                    if call.thought_signature:
+                        part["thoughtSignature"] = call.thought_signature
+                    parts.append(part)
                 if parts:
                     contents.append({"role": "model", "parts": parts})
             elif msg.role == "tool":
@@ -268,6 +266,7 @@ class GeminiProvider(BaseLLMProvider):
                         id=f"gemini_call_{uuid.uuid4().hex[:10]}",
                         name=fn["name"],
                         arguments=fn.get("args") or {},
+                        thought_signature=part.get("thoughtSignature"),
                     )
                 )
 
