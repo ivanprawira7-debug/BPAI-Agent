@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { type SheetDefinition } from "@/lib/mock-data";
+import { sendSimulatorPrompt } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 interface TraceEntry {
@@ -38,7 +39,7 @@ const INITIAL_MESSAGES: SimChatMessage[] = [
     id: "sim_welcome",
     role: "assistant",
     content:
-      "Halo! Selamat datang di Rental PS Nusantara. Silakan pilih skenario cepat di atas atau ketik pesan untuk menguji alur cek unit, booking, dan pembatalan via Telegram.",
+      "Halo! Selamat datang di Rental PS Nusantara. Silakan pilih skenario cepat di atas atau ketik pesan untuk menguji alur cek unit, booking, dan pembatalan dengan data demo.",
     timestamp: "Sekarang",
   },
 ];
@@ -58,6 +59,7 @@ export default function SimulatorPage() {
     activePreset,
     businessProfile,
     units,
+    bookings,
     sheets,
     addSimulatedBooking,
     cancelBooking,
@@ -73,11 +75,18 @@ export default function SimulatorPage() {
   const [inputText, setInputText] = useState("");
   const idCounterRef = useRef(1);
 
-  const enabledToolsCount = agentConfig.tools.filter((t) => t.enabled).length || 3;
+  const enabledToolsCount = agentConfig.tools.filter((t) => t.enabled).length;
 
-  function processUserPrompt(promptText: string) {
+  const bottom = useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const panel = bottom.current?.parentElement;
+    if (panel) panel.scrollTop = panel.scrollHeight;
+  }, [messages]);
+  const [busy, setBusy] = useState(false);
+
+  async function processUserPrompt(promptText: string) {
     const trimmed = promptText.trim();
-    if (!trimmed) return;
+    if (busy || !trimmed) return;
 
     const timeLabel = nowWib();
     const seq = idCounterRef.current;
@@ -89,144 +98,50 @@ export default function SimulatorPage() {
       timestamp: timeLabel,
     };
 
-    const lower = trimmed.toLowerCase();
-    const availablePs5 = units.filter(
-      (u) => u.status === "Tersedia" && u.tipe_ps.startsWith("PS5")
-    );
-    const availableAny = units.filter((u) => u.status === "Tersedia");
-
-    let botMsg: SimChatMessage;
-    let newTrace: TraceEntry;
-
-    if (lower.includes("batal") || lower.includes(activePreset.defaultCancelId.toLowerCase())) {
-      const targetId = activePreset.defaultCancelId;
-      const ok = cancelBooking(targetId);
-
-      newTrace = {
-        id: `tr_${seq + 1}`,
-        toolName: "cancel_booking",
-        target: activePreset.bookingSheetName,
-        timestampWib: timeLabel,
-        payload: {
-          tool: "cancel_booking",
-          sheet: "Penyewaan",
-          arguments: { sewa_id: targetId },
-          result: {
-            updated: ok,
-            status_baru: ok ? "Dibatalkan" : "Tidak ditemukan",
-          },
-        },
-      };
-
-      botMsg = {
-        id: `a_${seq + 2}`,
-        role: "assistant",
-        traceLabel: `cancel_booking -> ${activePreset.bookingSheetName} (${targetId})`,
-        timestamp: timeLabel,
-        content: ok
-          ? `Booking dengan kode ${targetId} sudah dibatalkan dan statusnya diperbarui menjadi Dibatalkan di tab Penyewaan. Unit terkait kembali tersedia untuk jadwal lain.`
-          : `Kode booking ${targetId} tidak ditemukan di tab Penyewaan. Mohon periksa kembali nomor sewa Anda.`,
-      };
-
-      setActiveSheetTab(activePreset.bookingSheetName);
-    } else if (
-      lower.includes("booking") ||
-      lower.includes("pesan") ||
-      lower.includes("sewa")
-    ) {
-      const chosenUnit = availablePs5[0] ?? availableAny[0] ?? units[0];
-      const durasi = lower.includes("3 jam") ? 3 : 2;
-      const created = addSimulatedBooking({
-        nama_pelanggan: "Fajar Nugroho",
-        nomor_hp: "0812-9044-1182",
-        telegram: "@fajarnugroho",
-        unit_id: chosenUnit.unit_id,
-        tanggal_sewa: "2026-12-24",
-        jam_mulai: "19:00",
-        durasi_jam: durasi,
-      });
-
-      setHighlightedBookingIds((prev) => [created.sewa_id, ...prev]);
-      setActiveSheetTab(activePreset.bookingSheetName);
-
-      newTrace = {
-        id: `tr_${seq + 1}`,
-        toolName: "create_booking",
-        target: `${activePreset.customerSheetName}, ${activePreset.bookingSheetName}`,
-        timestampWib: timeLabel,
-        payload: {
-          tool: "create_booking",
-          sheets: ["Pelanggan", "Penyewaan"],
-          arguments: {
-            nama_pelanggan: created.nama_pelanggan,
-            nomor_hp: "0812-9044-1182",
-            unit_id: created.unit_id,
-            jam_mulai: created.jam_mulai,
-            durasi_jam: created.durasi_jam,
-          },
-          result: {
-            sewa_id: created.sewa_id,
-            total_biaya: created.total_biaya,
-            status: created.status,
-          },
-        },
-      };
-
-      botMsg = {
-        id: `a_${seq + 2}`,
-        role: "assistant",
-        traceLabel: `create_booking -> ${activePreset.customerSheetName}, ${activePreset.bookingSheetName} (${created.sewa_id})`,
-        timestamp: timeLabel,
-        content: `Booking berhasil dicatat dengan kode ${created.sewa_id} untuk unit ${created.unit_id} selama ${created.durasi_jam} ${activePreset.unitLabel} mulai pukul ${created.jam_mulai} WIB (total Rp${created.total_biaya.toLocaleString("id-ID")}). Konfirmasi juga dicatat atas nama ${created.nama_pelanggan} (nomor HP 0812-9044-1182).`,
-      };
-    } else {
-      appendActivityLog({
-        action: "check_availability",
-        target: activePreset.resourceSheetName,
-        status: "Berhasil",
-      });
-
-      const listUnits = availablePs5.length > 0 ? availablePs5 : availableAny;
-      const unitCodes = listUnits.map((u) => u.unit_id).join(", ");
-
-      newTrace = {
-        id: `tr_${seq + 1}`,
-        toolName: "check_availability",
-        target: activePreset.resourceSheetName,
-        timestampWib: timeLabel,
-        payload: {
-          tool: "check_availability",
-          sheet: "Data_PS",
-          arguments: {
-            tipe_ps: "PS5",
-            jam_mulai: "19:00",
-          },
-          result: {
-            tersedia: listUnits.length,
-            unit_ids: listUnits.map((u) => u.unit_id),
-            tarif_per_jam: listUnits[0]?.tarif ?? 15000,
-          },
-        },
-      };
-
-      botMsg = {
-        id: `a_${seq + 2}`,
-        role: "assistant",
-        traceLabel: `check_availability -> ${activePreset.resourceSheetName} (${listUnits.length} ${activePreset.resourceMetricUnit})`,
-        timestamp: timeLabel,
-        content:
-          listUnits.length > 0
-            ? `Untuk pukul 19:00 WIB tersedia ${listUnits.length} unit siap pakai (${unitCodes}) dengan tarif Rp${listUnits[0].tarif.toLocaleString("id-ID")}/jam. Jika ingin langsung booking, silakan kirim durasi sewa, nama lengkap, dan nomor HP aktif Anda.`
-            : "Saat ini seluruh unit sedang terpakai pada jam tersebut. Silakan pilih jam mulai lain dalam jam operasional 09:00 - 23:00 WIB.",
-      };
-
-      setActiveSheetTab(activePreset.resourceSheetName);
-    }
-
-    setMessages((prev) => [...prev, userMsg, botMsg]);
-    setTraces((prev) => [newTrace, ...prev]);
-    setExpandedTraceId(newTrace.id);
+    setMessages((prev) => [...prev, userMsg]);
     setInputText("");
+    setBusy(true);
+    try {
+      const zone = businessProfile.timezone?.split(" ")[0];
+      const timeZone = zone === "WITA" ? "Asia/Makassar" : zone === "WIT" ? "Asia/Jayapura" : "Asia/Jakarta";
+      const localTime = new Date().toLocaleString("sv-SE", { timeZone }).replace(" ", "T");
+      const { reply, action } = await sendSimulatorPrompt({
+        prompt: trimmed,
+        history: messages.slice(1).slice(-30).map(({ role, content }) => ({ role, content })),
+        instructions: [businessProfile.name, agentConfig.systemInstructions, ...agentConfig.bookingRules].join("\n"),
+        localTime,
+        demo: {
+          units,
+          bookings: bookings.map(({ sewa_id, unit_id, status }) => ({ sewa_id, unit_id, status })),
+          enabled: agentConfig.tools.filter(t => t.enabled).map(t => t.name),
+          prefix: activePreset.bookingPrefix,
+          label: activePreset.unitLabel,
+        },
+      });
+      if (action) {
+        const { tool_name: tool, data } = action;
+        const target = tool === "check_availability" ? activePreset.resourceSheetName : activePreset.bookingSheetName;
+        if (tool === "create_booking") {
+          const created = addSimulatedBooking(data);
+          setHighlightedBookingIds(prev => [created.sewa_id, ...prev]);
+        } else if (tool === "cancel_booking") {
+          if (!cancelBooking(data.sewa_id)) throw new Error("Booking sudah berubah. Periksa tabel.");
+        } else {
+          appendActivityLog({ action: "check_availability", target, status: "Berhasil" });
+        }
+        const trace = { id: String(seq), toolName: tool, target, timestampWib: timeLabel, payload: { ...action } };
+        setActiveSheetTab(target);
+        setTraces(prev => [trace, ...prev]);
+        setExpandedTraceId(trace.id);
+      }
+      setMessages(prev => [...prev, { id: "a_" + seq, role: "assistant", content: reply,
+        timestamp: nowWib(), traceLabel: action?.tool_name }]);
+    } catch (error) {
+      setMessages(prev => [...prev, { id: "error_" + seq, role: "assistant",
+        content: error instanceof Error ? error.message : "Simulasi gagal.", timestamp: nowWib() }]);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -256,12 +171,12 @@ export default function SimulatorPage() {
             <h2 className="text-xl font-bold tracking-tight text-[#1D1D1F]">
               Simulasi Chat
             </h2>
-            <Badge variant="info">Mode Uji Coba</Badge>
+            <Badge variant="info">Demo Python · Mock</Badge>
           </div>
           <Button
             variant="secondary"
             size="sm"
-            onClick={handleResetConversation}
+            disabled={busy} onClick={handleResetConversation}
             leftIcon={<ArrowCounterClockwise size={16} weight="bold" />}
           >
             Reset Percakapan
@@ -328,7 +243,7 @@ export default function SimulatorPage() {
                     {agentConfig.name || "Asisten Rental PS Nusantara"}
                   </p>
                   <p className="truncate text-xs text-[#6E6E73]">
-                    Terhubung ke{" "}
+                    Data lokal{" "}
                     <span className="font-mono font-medium text-[#1D1D1F]">
                       {businessProfile.spreadsheetTitle}
                     </span>
@@ -341,13 +256,13 @@ export default function SimulatorPage() {
             {/* Bar Skenario Cepat */}
             <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E5EA] bg-[#F5F5F7] px-5 py-3">
               <span className="text-xs font-semibold text-[#6E6E73]">
-                Skenario Cepat:
+                Demo Python · Skenario Cepat:
               </span>
               {quickScenarios.map((scenario) => (
                 <button
                   key={scenario}
                   type="button"
-                  onClick={() => processUserPrompt(scenario)}
+                  disabled={busy} onClick={() => processUserPrompt(scenario)}
                   className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] hover:border-[#007AFF] hover:bg-[#E8F2FF] hover:text-[#0066D6] transition-colors"
                 >
                   {scenario}
@@ -389,6 +304,7 @@ export default function SimulatorPage() {
                   </div>
                 </div>
               ))}
+              <div ref={bottom} />
             </div>
 
             {/* Composer Bawah */}
@@ -403,6 +319,7 @@ export default function SimulatorPage() {
                 <input
                   id="simulator-chat-input"
                   type="text"
+                  maxLength={2000}
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Tulis pesan uji coba pelanggan (contoh: Cek PS5 jam 19:00)..."
@@ -410,10 +327,10 @@ export default function SimulatorPage() {
                 />
               </div>
               <button
-                type="submit"
+                type="submit" disabled={busy}
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] bg-[#1D1D1F] px-5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#3A3A3C] transition-colors"
               >
-                Kirim
+                {busy ? "Menunggu Python…" : "Kirim"}
               </button>
             </form>
           </Card>
@@ -500,15 +417,15 @@ export default function SimulatorPage() {
               </CardContent>
             </Card>
 
-            {/* Kartu 2: Pratinjau Data Google Sheets */}
+            {/* Kartu 2: Tabel Demo Lokal */}
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <Table size={18} weight="regular" aria-hidden="true" className="text-[#007AFF]" />
-                  <CardTitle>Pratinjau Data Google Sheets</CardTitle>
+                  <CardTitle>Tabel Demo Lokal</CardTitle>
                 </div>
                 <CardDescription>
-                  Perubahan dari Simulasi Chat langsung tercermin di tabel di bawah ini.
+                  Transaksi disimpan di browser. Google Sheets asli tidak berubah.
                 </CardDescription>
               </CardHeader>
 

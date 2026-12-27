@@ -4,13 +4,11 @@ import {
   INITIAL_BUSINESS_PROFILE,
   INITIAL_SHEET_RELATIONS,
   INITIAL_SHEETS,
-  SIMULATION_SCENARIOS,
   type AgentConfig,
   type ApiKeyRecord,
   type BusinessProfile,
   type SheetDefinition,
   type SheetRelation,
-  type SimulatorMessage,
 } from "./mock-data";
 
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
@@ -87,28 +85,23 @@ export async function saveAgentConfig(config: AgentConfig): Promise<AgentConfig>
   });
 }
 
-export async function sendSimulatorPrompt(prompt: string): Promise<SimulatorMessage> {
-  if (USE_MOCK) {
-    const lower = prompt.toLowerCase();
-    const matched =
-      lower.includes("ps4")
-        ? SIMULATION_SCENARIOS[1]
-        : SIMULATION_SCENARIOS[0];
-    const reply = matched.messages[matched.messages.length - 1];
-    return {
-      ...reply,
-      id: `msg_${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
-  }
+interface DemoTurn {
+  reply: string;
+  action?:
+    | { tool_name: "check_availability"; data: { units: string[] } }
+    | { tool_name: "create_booking"; data: import("@/context/WorkspaceContext").SimulatedBookingInput & { sewa_id: string } }
+    | { tool_name: "cancel_booking"; data: { sewa_id: string; unit_id: string } };
+}
 
-  return requestJson<SimulatorMessage>("/simulator/chat", {
+export async function sendSimulatorPrompt(payload: Record<string, unknown>): Promise<DemoTurn> {
+  const response = await fetch("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ prompt }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Permintaan demo gagal.");
+  return result;
 }
 
 export async function fetchApiKeys(): Promise<ApiKeyRecord[]> {

@@ -481,7 +481,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const preset = getCategoryPreset(current.businessProfile.category, current.businessProfile.customBusinessType, current.businessProfile.bookingUnit);
       const sewaId = `${preset.bookingPrefix}-${String(nextNum).padStart(3, "0")}`;
       const matchedUnit = current.units.find((u) => u.unit_id === input.unit_id);
-      const tarif = matchedUnit ? matchedUnit.tarif : 15000;
+      if (!matchedUnit || matchedUnit.status !== "Tersedia" ||
+          current.bookings.some(b => b.unit_id === input.unit_id && b.status === "Aktif")) {
+        throw new Error("Unit sudah terpakai. Cek ketersediaan lagi.");
+      }
+      const tarif = matchedUnit.tarif;
       const totalBiaya = input.total_biaya ?? tarif * input.durasi_jam;
 
       const existingCustomer = current.customers.find(
@@ -563,15 +567,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const target = current.bookings.find(
       (b) => b.sewa_id.toUpperCase() === sewaId.trim().toUpperCase()
     );
-    if (!target) return false;
+    if (!target || target.status !== "Aktif") return false;
 
     const timestampWib = formatCurrentWib();
     setWorkspaceState((prev) => {
       const nextBookings = prev.bookings.map((b) =>
         b.sewa_id === target.sewa_id ? { ...b, status: "Dibatalkan" as const } : b
       );
+      const stillBooked = nextBookings.some(b => b.unit_id === target.unit_id && b.status === "Aktif");
       const nextUnits = prev.units.map((u) =>
-        u.unit_id === target.unit_id ? { ...u, status: "Tersedia" as const } : u
+        u.unit_id === target.unit_id && !stillBooked && u.status !== "Perawatan" ? { ...u, status: "Tersedia" as const } : u
       );
       const cancelLog: ActivityLogItem = {
         id: `log_cancel_${Date.now()}`,

@@ -37,6 +37,11 @@ from app.llm import (
     LLMStructuredOutputError,
     create_llm_provider,
 )
+from app.demo import DemoSnapshot, simulate
+
+
+class ServiceTurn(ChatTurnRequest):
+    demo: DemoSnapshot | None = None
 
 
 def get_llm_provider(settings: Settings = Depends(get_settings)) -> BaseLLMProvider:
@@ -135,7 +140,7 @@ def create_app() -> FastAPI:
         dependencies=[Depends(verify_internal_service_key)],
     )
     async def chat_turn(
-        payload: ChatTurnRequest,
+        payload: ServiceTurn,
         llm_provider: BaseLLMProvider = Depends(get_llm_provider),
         x_google_access_token: str | None = Header(
             default=None,
@@ -147,6 +152,11 @@ def create_app() -> FastAPI:
         ),
     ) -> ChatTurnResponse:
         """[AI-4] Memproses percakapan (mode Auto-Execute Google Sheets atau Tool-Call Handoff)."""
+        if payload.demo is not None:
+            if payload.sheets_context is not None or get_settings().llm_provider != "mock":
+                raise HTTPException(status_code=400, detail="Demo membutuhkan mock tanpa Sheets.")
+            return simulate(payload, payload.demo)
+
         action_engine: GoogleSheetsActionEngine | None = None
         if payload.sheets_context is not None:
             if not x_google_access_token or not x_google_access_token.strip():

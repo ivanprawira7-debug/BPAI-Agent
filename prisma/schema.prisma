@@ -1,0 +1,921 @@
+// BPAI Agent · Google Sheets sebagai sumber transaksi, satu pemilik per usaha.
+// CHECK, kolom terhitung, kolasi, dan ON UPDATE dipertahankan di migration.sql.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+/// Akun pengelola dashboard
+model User {
+  id              BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  email           String     @db.VarChar(254)
+  nama            String     @db.VarChar(150)
+  passwordHash    String?    @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.DateTime(3)
+  status          UserStatus
+  lastLoginAt     DateTime?  @map("last_login_at") @db.DateTime(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  userIdentities UserIdentity[] @relation("UserIdentityUser")
+  sessions       Session[]      @relation("SessionUser")
+  accountTokens  AccountToken[] @relation("AccountTokenUser")
+  workspaces     Workspace[]    @relation("WorkspaceOwnerUser")
+
+  @@unique([email], map: "email")
+  @@map("users")
+}
+
+/// Identitas login pihak ketiga
+model UserIdentity {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId    BigInt   @map("user_id") @db.UnsignedBigInt
+  provider  String   @db.VarChar(32)
+  subject   String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation("UserIdentityUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "user_identities_ibfk_1")
+
+  @@unique([provider, subject], map: "provider")
+  @@index([userId], map: "user_id")
+  @@map("user_identities")
+}
+
+/// Sesi login yang bisa dicabut
+model Session {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId     BigInt    @map("user_id") @db.UnsignedBigInt
+  tokenHash  Bytes     @map("token_hash") @db.Binary(32)
+  expiresAt  DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt  DateTime? @map("revoked_at") @db.DateTime(3)
+  lastSeenAt DateTime? @map("last_seen_at") @db.DateTime(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation("SessionUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sessions_ibfk_1")
+
+  @@unique([tokenHash], map: "token_hash")
+  @@index([userId, expiresAt], map: "user_id")
+  @@map("sessions")
+}
+
+/// Verifikasi email dan pemulihan sandi sekali pakai
+model AccountToken {
+  id        BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  userId    BigInt              @map("user_id") @db.UnsignedBigInt
+  purpose   AccountTokenPurpose
+  tokenHash Bytes               @map("token_hash") @db.Binary(32)
+  expiresAt DateTime            @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime?           @map("used_at") @db.DateTime(3)
+  createdAt DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation("AccountTokenUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "account_tokens_ibfk_1")
+
+  @@unique([tokenHash], map: "token_hash")
+  @@index([userId], map: "user_id")
+  @@map("account_tokens")
+}
+
+/// Profil bisnis dan pengaturan lokal
+model Workspace {
+  id             BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  ownerUserId    BigInt          @map("owner_user_id") @db.UnsignedBigInt
+  nama           String          @db.VarChar(150)
+  kategori       String          @db.VarChar(100)
+  kategoriKhusus String?         @map("kategori_khusus") @db.VarChar(150)
+  kota           String?         @db.VarChar(100)
+  telepon        String?         @db.VarChar(32)
+  deskripsi      String?         @db.Text
+  timezone       String          @db.VarChar(64)
+  mataUang       String          @map("mata_uang") @db.Char(3)
+  satuan         WorkspaceSatuan
+  status         WorkspaceStatus
+  createdAt      DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  ownerUser                      User                @relation("WorkspaceOwnerUser", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "workspaces_ibfk_1")
+  telegramOwnersByWorkspace      TelegramOwner[]     @relation("TelegramOwnerWorkspace")
+  telegramOwnerByOwnerUser       TelegramOwner?      @relation("TelegramOwnerOwnerUser")
+  googleConnectionsByWorkspace   GoogleConnection[]  @relation("GoogleConnectionWorkspace")
+  googleConnectionsByConnectedBy GoogleConnection[]  @relation("GoogleConnectionConnectedBy")
+  spreadsheets                   Spreadsheet[]       @relation("SpreadsheetWorkspace")
+  schemaVersionsByWorkspace      SchemaVersion[]     @relation("SchemaVersionWorkspace")
+  schemaVersionsByReviewedBy     SchemaVersion[]     @relation("SchemaVersionReviewedBy")
+  worksheets                     Worksheet[]         @relation("WorksheetWorkspace")
+  sheetColumns                   SheetColumn[]       @relation("SheetColumnWorkspace")
+  sheetRelationships             SheetRelationship[] @relation("SheetRelationshipWorkspace")
+  schemaChecks                   SchemaCheck[]       @relation("SchemaCheckWorkspace")
+  agents                         Agent[]             @relation("AgentWorkspace")
+  agentVersions                  AgentVersion[]      @relation("AgentVersionWorkspace")
+  agentTools                     AgentTool[]         @relation("AgentToolWorkspace")
+  agentEvaluations               AgentEvaluation[]   @relation("AgentEvaluationWorkspace")
+  botRequests                    BotRequest[]        @relation("BotRequestWorkspace")
+  telegramBots                   TelegramBot[]       @relation("TelegramBotWorkspace")
+  botDeploymentsByWorkspace      BotDeployment[]     @relation("BotDeploymentWorkspace")
+  botDeploymentsByPublishedBy    BotDeployment[]     @relation("BotDeploymentPublishedBy")
+  telegramUpdates                TelegramUpdate[]    @relation("TelegramUpdateWorkspace")
+  conversationsByWorkspace       Conversation[]      @relation("ConversationWorkspace")
+  conversationsByOwnerUser       Conversation[]      @relation("ConversationOwnerUser")
+  messages                       Message[]           @relation("MessageWorkspace")
+  aiTurns                        AiTurn[]            @relation("AiTurnWorkspace")
+  confirmations                  Confirmation[]      @relation("ConfirmationWorkspace")
+  toolCalls                      ToolCall[]          @relation("ToolCallWorkspace")
+  sheetOperations                SheetOperation[]    @relation("SheetOperationWorkspace")
+  notificationsByWorkspace       Notification[]      @relation("NotificationWorkspace")
+  notificationsByOwnerUser       Notification[]      @relation("NotificationOwnerUser")
+  auditLogsByWorkspace           AuditLog[]          @relation("AuditLogWorkspace")
+  auditLogsByOwnerUser           AuditLog[]          @relation("AuditLogOwnerUser")
+
+  @@unique([id, ownerUserId], map: "id")
+  @@index([ownerUserId], map: "owner_user_id")
+  @@map("workspaces")
+}
+
+/// Akun Telegram pemilik yang sudah diverifikasi lewat bot pengelola
+model TelegramOwner {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId    BigInt    @map("workspace_id") @db.UnsignedBigInt
+  ownerUserId    BigInt    @map("owner_user_id") @db.UnsignedBigInt
+  telegramUserId BigInt    @map("telegram_user_id") @db.UnsignedBigInt
+  verifiedAt     DateTime  @map("verified_at") @db.DateTime(3)
+  revokedAt      DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace    Workspace     @relation("TelegramOwnerWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "telegram_owners_ibfk_1")
+  ownerUser    Workspace     @relation("TelegramOwnerOwnerUser", fields: [workspaceId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: NoAction, map: "telegram_owners_ibfk_2")
+  botRequests  BotRequest[]  @relation("BotRequestOwner")
+  telegramBots TelegramBot[] @relation("TelegramBotOwner")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, ownerUserId], map: "workspace_id_2")
+  @@unique([workspaceId, telegramUserId], map: "workspace_id_3")
+  @@map("telegram_owners")
+}
+
+/// Izin OAuth Google untuk mengakses file milik usaha
+model GoogleConnection {
+  id              BigInt                 @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId     BigInt                 @map("workspace_id") @db.UnsignedBigInt
+  connectedById   BigInt                 @map("connected_by") @db.UnsignedBigInt
+  googleSubject   String                 @map("google_subject") @db.VarChar(255)
+  email           String                 @db.VarChar(254)
+  scopes          Json
+  refreshTokenRef String                 @map("refresh_token_ref") @db.VarChar(255)
+  status          GoogleConnectionStatus
+  lastRefreshAt   DateTime?              @map("last_refresh_at") @db.DateTime(3)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime               @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace    Workspace     @relation("GoogleConnectionWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "google_connections_ibfk_1")
+  connectedBy  Workspace     @relation("GoogleConnectionConnectedBy", fields: [workspaceId, connectedById], references: [id, ownerUserId], onDelete: Restrict, onUpdate: NoAction, map: "google_connections_ibfk_2")
+  spreadsheets Spreadsheet[] @relation("SpreadsheetConnection")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, googleSubject], map: "workspace_id_2")
+  @@index([workspaceId, connectedById], map: "workspace_id_3")
+  @@map("google_connections")
+}
+
+/// Sumber operasional. Setiap spreadsheet hanya terdaftar di satu usaha
+model Spreadsheet {
+  id            BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId   BigInt            @map("workspace_id") @db.UnsignedBigInt
+  connectionId  BigInt            @map("connection_id") @db.UnsignedBigInt
+  spreadsheetId String            @map("spreadsheet_id") @db.VarChar(180)
+  title         String            @db.VarChar(255)
+  timezone      String            @db.VarChar(64)
+  locale        String            @db.VarChar(32)
+  status        SpreadsheetStatus
+  lastCheckedAt DateTime?         @map("last_checked_at") @db.DateTime(3)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace       Workspace        @relation("SpreadsheetWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "spreadsheets_ibfk_1")
+  connection      GoogleConnection @relation("SpreadsheetConnection", fields: [workspaceId, connectionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "spreadsheets_ibfk_2")
+  schemaVersions  SchemaVersion[]  @relation("SchemaVersionSpreadsheet")
+  sheetOperations SheetOperation[] @relation("SheetOperationSpreadsheet")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, spreadsheetId], map: "workspace_id_2")
+  @@index([workspaceId, connectionId], map: "workspace_id_3")
+  @@map("spreadsheets")
+}
+
+/// Satu hasil analisis per versi. Pemetaan yang disetujui dipertahankan sebagai riwayat
+model SchemaVersion {
+  id            BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId   BigInt              @map("workspace_id") @db.UnsignedBigInt
+  spreadsheetId BigInt              @map("spreadsheet_id") @db.UnsignedBigInt
+  versionNo     Int                 @map("version_no") @db.UnsignedInt
+  structureHash Bytes               @map("structure_hash") @db.Binary(32)
+  provider      String              @db.VarChar(50)
+  model         String?             @db.VarChar(128)
+  status        SchemaVersionStatus
+  warnings      Json?
+  reviewedById  BigInt?             @map("reviewed_by") @db.UnsignedBigInt
+  reviewedAt    DateTime?           @map("reviewed_at") @db.DateTime(3)
+  errorCode     String?             @map("error_code") @db.VarChar(80)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace     Workspace      @relation("SchemaVersionWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "schema_versions_ibfk_1")
+  spreadsheet   Spreadsheet    @relation("SchemaVersionSpreadsheet", fields: [workspaceId, spreadsheetId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "schema_versions_ibfk_2")
+  reviewedBy    Workspace?     @relation("SchemaVersionReviewedBy", fields: [workspaceId, reviewedById], references: [id, ownerUserId], onDelete: Restrict, onUpdate: NoAction, map: "schema_versions_ibfk_3")
+  worksheets    Worksheet[]    @relation("WorksheetSchemaVersion")
+  schemaChecks  SchemaCheck[]  @relation("SchemaCheckSchemaVersion")
+  agentVersions AgentVersion[] @relation("AgentVersionSchemaVersion")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, spreadsheetId, versionNo], map: "workspace_id_2")
+  @@index([workspaceId, reviewedById], map: "workspace_id_3")
+  @@map("schema_versions")
+}
+
+/// Tab yang dikenali AI. sheet_gid adalah ID tab Google, header_row_index dimulai dari 0
+model Worksheet {
+  id              BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId     BigInt   @map("workspace_id") @db.UnsignedBigInt
+  schemaVersionId BigInt   @map("schema_version_id") @db.UnsignedBigInt
+  sheetGid        BigInt   @map("sheet_gid") @db.UnsignedBigInt
+  title           String   @db.VarChar(160)
+  role            String   @db.VarChar(48)
+  headerRowIndex  Int      @map("header_row_index") @db.UnsignedInt
+  confidence      Decimal  @db.Decimal(5, 4)
+  needsReview     Boolean  @map("needs_review")
+  warnings        Json?
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace     Workspace     @relation("WorksheetWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "worksheets_ibfk_1")
+  schemaVersion SchemaVersion @relation("WorksheetSchemaVersion", fields: [workspaceId, schemaVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "worksheets_ibfk_2")
+  sheetColumns  SheetColumn[] @relation("SheetColumnWorksheet")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, schemaVersionId, sheetGid], map: "workspace_id_2")
+  @@unique([workspaceId, schemaVersionId, title], map: "workspace_id_3")
+  @@map("worksheets")
+}
+
+/// Pemetaan kolom asli ke field standar. Indeks dimulai dari 0
+model SheetColumn {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId    BigInt   @map("workspace_id") @db.UnsignedBigInt
+  worksheetId    BigInt   @map("worksheet_id") @db.UnsignedBigInt
+  columnIndex    Int      @map("column_index") @db.UnsignedInt
+  originalName   String   @map("original_name") @db.VarChar(255)
+  canonicalField String   @map("canonical_field") @db.VarChar(64)
+  dataType       String   @map("data_type") @db.VarChar(40)
+  nullable       Boolean
+  isPrimaryKey   Boolean  @map("is_primary_key")
+  isForeignKey   Boolean  @map("is_foreign_key")
+  isFormula      Boolean  @map("is_formula")
+  allowWrite     Boolean  @map("allow_write")
+  confidence     Decimal  @db.Decimal(5, 4)
+  needsReview    Boolean  @map("needs_review")
+  notes          String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace                      Workspace           @relation("SheetColumnWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_columns_ibfk_1")
+  worksheet                      Worksheet           @relation("SheetColumnWorksheet", fields: [workspaceId, worksheetId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_columns_ibfk_2")
+  sheetRelationshipsByFromColumn SheetRelationship[] @relation("SheetRelationshipFromColumn")
+  sheetRelationshipsByToColumn   SheetRelationship[] @relation("SheetRelationshipToColumn")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, worksheetId, columnIndex], map: "workspace_id_2")
+  @@index([workspaceId, worksheetId, canonicalField], map: "workspace_id_3")
+  @@map("sheet_columns")
+}
+
+/// Relasi logis antarkolom sheet. Validasi satu versi saat persetujuan
+model SheetRelationship {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId  BigInt   @map("workspace_id") @db.UnsignedBigInt
+  fromColumnId BigInt   @map("from_column_id") @db.UnsignedBigInt
+  toColumnId   BigInt   @map("to_column_id") @db.UnsignedBigInt
+  cardinality  String   @db.VarChar(32)
+  description  String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace  Workspace   @relation("SheetRelationshipWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_relationships_ibfk_1")
+  fromColumn SheetColumn @relation("SheetRelationshipFromColumn", fields: [workspaceId, fromColumnId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_relationships_ibfk_2")
+  toColumn   SheetColumn @relation("SheetRelationshipToColumn", fields: [workspaceId, toColumnId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_relationships_ibfk_3")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, fromColumnId, toColumnId], map: "workspace_id_2")
+  @@index([workspaceId, toColumnId], map: "workspace_id_3")
+  @@map("sheet_relationships")
+}
+
+/// Perubahan header atau struktur yang terdeteksi saat pemeriksaan ulang
+model SchemaCheck {
+  id              BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId     BigInt            @map("workspace_id") @db.UnsignedBigInt
+  schemaVersionId BigInt            @map("schema_version_id") @db.UnsignedBigInt
+  observedHash    Bytes             @map("observed_hash") @db.Binary(32)
+  status          SchemaCheckStatus
+  changes         Json?
+  createdAt       DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace     Workspace     @relation("SchemaCheckWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "schema_checks_ibfk_1")
+  schemaVersion SchemaVersion @relation("SchemaCheckSchemaVersion", fields: [workspaceId, schemaVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "schema_checks_ibfk_2")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@index([workspaceId, schemaVersionId, createdAt], map: "workspace_id_2")
+  @@map("schema_checks")
+}
+
+/// Identitas agen di dashboard
+model Agent {
+  id          BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId BigInt      @map("workspace_id") @db.UnsignedBigInt
+  nama        String      @db.VarChar(150)
+  status      AgentStatus
+  createdAt   DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace     Workspace      @relation("AgentWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agents_ibfk_1")
+  agentVersions AgentVersion[] @relation("AgentVersionAgent")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, nama], map: "workspace_id_2")
+  @@map("agents")
+}
+
+/// Versi aturan agen yang terikat ke satu hasil pemetaan. Versi terbit tidak diedit
+model AgentVersion {
+  id                   BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId          BigInt             @map("workspace_id") @db.UnsignedBigInt
+  agentId              BigInt             @map("agent_id") @db.UnsignedBigInt
+  schemaVersionId      BigInt             @map("schema_version_id") @db.UnsignedBigInt
+  versionNo            Int                @map("version_no") @db.UnsignedInt
+  greeting             String             @db.Text
+  tone                 String             @db.VarChar(64)
+  instructions         String             @db.Text
+  bookingRules         Json               @map("booking_rules")
+  customerRequirements Json               @map("customer_requirements")
+  fallbackMessage      String             @map("fallback_message") @db.Text
+  compiledPrompt       String?            @map("compiled_prompt") @db.LongText
+  configHash           Bytes?             @map("config_hash") @db.Binary(32)
+  provider             String             @db.VarChar(48)
+  model                String?            @db.VarChar(128)
+  requireConfirmation  Boolean            @map("require_confirmation")
+  status               AgentVersionStatus
+  publishedAt          DateTime?          @map("published_at") @db.DateTime(3)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace        Workspace         @relation("AgentVersionWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agent_versions_ibfk_1")
+  agent            Agent             @relation("AgentVersionAgent", fields: [workspaceId, agentId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "agent_versions_ibfk_2")
+  schemaVersion    SchemaVersion     @relation("AgentVersionSchemaVersion", fields: [workspaceId, schemaVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "agent_versions_ibfk_3")
+  agentTools       AgentTool[]       @relation("AgentToolAgentVersion")
+  agentEvaluations AgentEvaluation[] @relation("AgentEvaluationAgentVersion")
+  botRequests      BotRequest[]      @relation("BotRequestAgentVersion")
+  botDeployments   BotDeployment[]   @relation("BotDeploymentAgentVersion")
+  conversations    Conversation[]    @relation("ConversationAgentVersion")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, agentId, versionNo], map: "workspace_id_2")
+  @@index([workspaceId, schemaVersionId], map: "workspace_id_3")
+  @@map("agent_versions")
+}
+
+/// Tindakan yang boleh dipilih AI dan pemetaan tab yang digunakan
+model AgentTool {
+  id                   BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId          BigInt   @map("workspace_id") @db.UnsignedBigInt
+  agentVersionId       BigInt   @map("agent_version_id") @db.UnsignedBigInt
+  toolName             String   @map("tool_name") @db.VarChar(90)
+  enabled              Boolean
+  requiresConfirmation Boolean  @map("requires_confirmation")
+  inputSchema          Json     @map("input_schema")
+  sheetBinding         Json     @map("sheet_binding")
+  description          String   @db.Text
+  createdAt            DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace    Workspace    @relation("AgentToolWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agent_tools_ibfk_1")
+  agentVersion AgentVersion @relation("AgentToolAgentVersion", fields: [workspaceId, agentVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "agent_tools_ibfk_2")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, agentVersionId, toolName], map: "workspace_id_2")
+  @@map("agent_tools")
+}
+
+/// Hasil pengujian agen memakai data uji yang disamarkan
+model AgentEvaluation {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId    BigInt   @map("workspace_id") @db.UnsignedBigInt
+  agentVersionId BigInt   @map("agent_version_id") @db.UnsignedBigInt
+  passedCount    Int      @map("passed_count") @db.UnsignedInt
+  totalCount     Int      @map("total_count") @db.UnsignedInt
+  results        Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace    Workspace    @relation("AgentEvaluationWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agent_evaluations_ibfk_1")
+  agentVersion AgentVersion @relation("AgentEvaluationAgentVersion", fields: [workspaceId, agentVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "agent_evaluations_ibfk_2")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@index([workspaceId, agentVersionId, createdAt], map: "workspace_id_2")
+  @@map("agent_evaluations")
+}
+
+/// Permintaan pembuatan bot. Nama dan username akhir bisa berubah di Telegram
+model BotRequest {
+  id                BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId       BigInt           @map("workspace_id") @db.UnsignedBigInt
+  ownerId           BigInt           @map("owner_id") @db.UnsignedBigInt
+  agentVersionId    BigInt           @map("agent_version_id") @db.UnsignedBigInt
+  displayName       String           @map("display_name") @db.VarChar(64)
+  suggestedUsername String           @map("suggested_username") @db.VarChar(32)
+  nonceHash         Bytes            @map("nonce_hash") @db.Binary(32)
+  expiresAt         DateTime         @map("expires_at") @db.DateTime(3)
+  status            BotRequestStatus
+  confirmedAt       DateTime?        @map("confirmed_at") @db.DateTime(3)
+  errorCode         String?          @map("error_code") @db.VarChar(80)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime         @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  /// Dihitung MySQL. Jangan isi saat membuat atau memperbarui data.
+  pendingOwnerId    BigInt?          @default(dbgenerated()) @map("pending_owner_id") @db.UnsignedBigInt
+
+  workspace    Workspace     @relation("BotRequestWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "bot_requests_ibfk_1")
+  owner        TelegramOwner @relation("BotRequestOwner", fields: [workspaceId, ownerId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "bot_requests_ibfk_2")
+  agentVersion AgentVersion  @relation("BotRequestAgentVersion", fields: [workspaceId, agentVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "bot_requests_ibfk_3")
+  telegramBot  TelegramBot?  @relation("TelegramBotRequest")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, nonceHash], map: "workspace_id_2")
+  @@unique([workspaceId, pendingOwnerId], map: "workspace_id_3")
+  @@index([workspaceId, ownerId, status, expiresAt], map: "workspace_id_4")
+  @@index([workspaceId, agentVersionId], map: "workspace_id_5")
+  @@map("bot_requests")
+}
+
+/// Bot usaha yang dikelola bot pusat. Gunakan ID Telegram untuk routing
+model TelegramBot {
+  id                BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId       BigInt            @map("workspace_id") @db.UnsignedBigInt
+  requestId         BigInt            @map("request_id") @db.UnsignedBigInt
+  ownerId           BigInt            @map("owner_id") @db.UnsignedBigInt
+  telegramBotId     BigInt            @map("telegram_bot_id") @db.UnsignedBigInt
+  username          String            @db.VarChar(32)
+  displayName       String            @map("display_name") @db.VarChar(64)
+  tokenRef          String            @map("token_ref") @db.VarChar(255)
+  webhookSecretHash Bytes             @map("webhook_secret_hash") @db.Binary(32)
+  status            TelegramBotStatus
+  tokenRotatedAt    DateTime?         @map("token_rotated_at") @db.DateTime(3)
+  webhookSetAt      DateTime?         @map("webhook_set_at") @db.DateTime(3)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace       Workspace        @relation("TelegramBotWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "telegram_bots_ibfk_1")
+  request         BotRequest       @relation("TelegramBotRequest", fields: [workspaceId, requestId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "telegram_bots_ibfk_2")
+  owner           TelegramOwner    @relation("TelegramBotOwner", fields: [workspaceId, ownerId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "telegram_bots_ibfk_3")
+  botDeployments  BotDeployment[]  @relation("BotDeploymentBot")
+  telegramUpdates TelegramUpdate[] @relation("TelegramUpdateBot")
+  conversations   Conversation[]   @relation("ConversationBot")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, requestId], map: "workspace_id_2")
+  @@unique([workspaceId, telegramBotId], map: "workspace_id_3")
+  @@unique([workspaceId, username], map: "workspace_id_4")
+  @@index([workspaceId, ownerId], map: "workspace_id_5")
+  @@map("telegram_bots")
+}
+
+/// Versi agen yang dipakai bot. Maksimal satu publikasi aktif per bot
+model BotDeployment {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId    BigInt    @map("workspace_id") @db.UnsignedBigInt
+  botId          BigInt    @map("bot_id") @db.UnsignedBigInt
+  agentVersionId BigInt    @map("agent_version_id") @db.UnsignedBigInt
+  publishedById  BigInt    @map("published_by") @db.UnsignedBigInt
+  publishedAt    DateTime  @map("published_at") @db.DateTime(3)
+  endedAt        DateTime? @map("ended_at") @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  /// Dihitung MySQL. Jangan isi saat membuat atau memperbarui data.
+  activeBotId    BigInt?   @default(dbgenerated()) @map("active_bot_id") @db.UnsignedBigInt
+
+  workspace    Workspace    @relation("BotDeploymentWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "bot_deployments_ibfk_1")
+  bot          TelegramBot  @relation("BotDeploymentBot", fields: [workspaceId, botId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "bot_deployments_ibfk_2")
+  agentVersion AgentVersion @relation("BotDeploymentAgentVersion", fields: [workspaceId, agentVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "bot_deployments_ibfk_3")
+  publishedBy  Workspace    @relation("BotDeploymentPublishedBy", fields: [workspaceId, publishedById], references: [id, ownerUserId], onDelete: Restrict, onUpdate: NoAction, map: "bot_deployments_ibfk_4")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, activeBotId], map: "workspace_id_2")
+  @@index([workspaceId, botId, publishedAt], map: "workspace_id_3")
+  @@index([workspaceId, agentVersionId], map: "workspace_id_4")
+  @@index([workspaceId, publishedById], map: "workspace_id_5")
+  @@map("bot_deployments")
+}
+
+/// Antrean pesan Telegram. Kombinasi bot dan update_id mencegah pemrosesan ulang
+model TelegramUpdate {
+  id          BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId BigInt               @map("workspace_id") @db.UnsignedBigInt
+  botId       BigInt               @map("bot_id") @db.UnsignedBigInt
+  updateId    BigInt               @map("update_id") @db.UnsignedBigInt
+  payloadRef  String?              @map("payload_ref") @db.VarChar(255)
+  status      TelegramUpdateStatus
+  attempts    Int                  @db.UnsignedInt
+  lockedUntil DateTime?            @map("locked_until") @db.DateTime(3)
+  processedAt DateTime?            @map("processed_at") @db.DateTime(3)
+  errorCode   String?              @map("error_code") @db.VarChar(80)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace Workspace   @relation("TelegramUpdateWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "telegram_updates_ibfk_1")
+  bot       TelegramBot @relation("TelegramUpdateBot", fields: [workspaceId, botId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "telegram_updates_ibfk_2")
+  messages  Message[]   @relation("MessageUpdate")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, botId, updateId], map: "workspace_id_2")
+  @@index([workspaceId, status, lockedUntil], map: "workspace_id_3")
+  @@map("telegram_updates")
+}
+
+/// Sesi chat. Kode pelanggan merujuk ke Sheet jika sudah terdaftar
+model Conversation {
+  id               BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId      BigInt              @map("workspace_id") @db.UnsignedBigInt
+  agentVersionId   BigInt              @map("agent_version_id") @db.UnsignedBigInt
+  botId            BigInt?             @map("bot_id") @db.UnsignedBigInt
+  ownerUserId      BigInt?             @map("owner_user_id") @db.UnsignedBigInt
+  channel          ConversationChannel
+  telegramChatId   BigInt?             @map("telegram_chat_id")
+  telegramUserId   BigInt?             @map("telegram_user_id") @db.UnsignedBigInt
+  sheetCustomerKey String?             @map("sheet_customer_key") @db.VarChar(128)
+  status           ConversationStatus
+  rollingSummary   String?             @map("rolling_summary") @db.Text
+  lastMessageAt    DateTime?           @map("last_message_at") @db.DateTime(3)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace     Workspace      @relation("ConversationWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "conversations_ibfk_1")
+  agentVersion  AgentVersion   @relation("ConversationAgentVersion", fields: [workspaceId, agentVersionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "conversations_ibfk_2")
+  bot           TelegramBot?   @relation("ConversationBot", fields: [workspaceId, botId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "conversations_ibfk_3")
+  ownerUser     Workspace?     @relation("ConversationOwnerUser", fields: [workspaceId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: NoAction, map: "conversations_ibfk_4")
+  messages      Message[]      @relation("MessageConversation")
+  confirmations Confirmation[] @relation("ConfirmationConversation")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@index([workspaceId, botId, telegramChatId, telegramUserId, status], map: "workspace_id_2")
+  @@index([workspaceId, agentVersionId, createdAt], map: "workspace_id_3")
+  @@index([workspaceId, ownerUserId], map: "workspace_id_4")
+  @@map("conversations")
+}
+
+/// Pesan masuk dan keluar. Isi sensitif dienkripsi oleh aplikasi dan dihapus sesuai retensi
+model Message {
+  id                BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId       BigInt                @map("workspace_id") @db.UnsignedBigInt
+  conversationId    BigInt                @map("conversation_id") @db.UnsignedBigInt
+  updateId          BigInt?               @map("update_id") @db.UnsignedBigInt
+  seqNo             BigInt                @map("seq_no") @db.UnsignedBigInt
+  role              MessageRole
+  contentEncrypted  Bytes?                @map("content_encrypted") @db.MediumBlob
+  telegramMessageId BigInt?               @map("telegram_message_id") @db.UnsignedBigInt
+  deliveryStatus    MessageDeliveryStatus @map("delivery_status")
+  expiresAt         DateTime?             @map("expires_at") @db.DateTime(3)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime              @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace    Workspace       @relation("MessageWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "messages_ibfk_1")
+  conversation Conversation    @relation("MessageConversation", fields: [workspaceId, conversationId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "messages_ibfk_2")
+  update       TelegramUpdate? @relation("MessageUpdate", fields: [workspaceId, updateId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "messages_ibfk_3")
+  aiTurns      AiTurn[]        @relation("AiTurnMessage")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, conversationId, seqNo], map: "workspace_id_2")
+  @@unique([workspaceId, conversationId, telegramMessageId], map: "workspace_id_3")
+  @@index([workspaceId, updateId], map: "workspace_id_4")
+  @@map("messages")
+}
+
+/// Hasil klasifikasi satu giliran chat dan statistik model
+model AiTurn {
+  id           BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId  BigInt       @map("workspace_id") @db.UnsignedBigInt
+  messageId    BigInt       @map("message_id") @db.UnsignedBigInt
+  requestId    String       @map("request_id") @db.VarChar(100)
+  intent       String?      @db.VarChar(80)
+  action       AiTurnAction
+  model        String       @db.VarChar(120)
+  inputTokens  Int?         @map("input_tokens") @db.UnsignedInt
+  outputTokens Int?         @map("output_tokens") @db.UnsignedInt
+  latencyMs    Int?         @map("latency_ms") @db.UnsignedInt
+  errorCode    String?      @map("error_code") @db.VarChar(64)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace     Workspace      @relation("AiTurnWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "ai_turns_ibfk_1")
+  message       Message        @relation("AiTurnMessage", fields: [workspaceId, messageId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "ai_turns_ibfk_2")
+  confirmations Confirmation[] @relation("ConfirmationTurn")
+  toolCalls     ToolCall[]     @relation("ToolCallTurn")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, requestId], map: "workspace_id_2")
+  @@index([workspaceId, messageId], map: "workspace_id_3")
+  @@map("ai_turns")
+}
+
+/// Rincian sementara yang menunggu persetujuan. Hapus isi setelah selesai atau kedaluwarsa
+model Confirmation {
+  id                 BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId        BigInt             @map("workspace_id") @db.UnsignedBigInt
+  conversationId     BigInt             @map("conversation_id") @db.UnsignedBigInt
+  turnId             BigInt             @map("turn_id") @db.UnsignedBigInt
+  toolName           String             @map("tool_name") @db.VarChar(90)
+  argumentsEncrypted Bytes?             @map("arguments_encrypted") @db.MediumBlob
+  summaryEncrypted   Bytes?             @map("summary_encrypted") @db.MediumBlob
+  status             ConfirmationStatus
+  expiresAt          DateTime           @map("expires_at") @db.DateTime(3)
+  resolvedAt         DateTime?          @map("resolved_at") @db.DateTime(3)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace      Workspace       @relation("ConfirmationWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "confirmations_ibfk_1")
+  conversation   Conversation    @relation("ConfirmationConversation", fields: [workspaceId, conversationId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "confirmations_ibfk_2")
+  turn           AiTurn          @relation("ConfirmationTurn", fields: [workspaceId, turnId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "confirmations_ibfk_3")
+  sheetOperation SheetOperation? @relation("SheetOperationConfirmation")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@index([workspaceId, conversationId, status, expiresAt], map: "workspace_id_2")
+  @@index([workspaceId, turnId], map: "workspace_id_3")
+  @@map("confirmations")
+}
+
+/// Jejak tindakan agen tanpa isi baris pelanggan atau transaksi
+model ToolCall {
+  id          BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId BigInt         @map("workspace_id") @db.UnsignedBigInt
+  turnId      BigInt         @map("turn_id") @db.UnsignedBigInt
+  callId      String         @map("call_id") @db.VarChar(128)
+  toolName    String         @map("tool_name") @db.VarChar(90)
+  dryRun      Boolean        @map("dry_run")
+  status      ToolCallStatus
+  durationMs  Int?           @map("duration_ms") @db.UnsignedInt
+  errorCode   String?        @map("error_code") @db.VarChar(80)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace      Workspace       @relation("ToolCallWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "tool_calls_ibfk_1")
+  turn           AiTurn          @relation("ToolCallTurn", fields: [workspaceId, turnId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "tool_calls_ibfk_2")
+  sheetOperation SheetOperation? @relation("SheetOperationToolCall")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, turnId, callId], map: "workspace_id_2")
+  @@map("tool_calls")
+}
+
+/// Jurnal teknis untuk perubahan Sheets. Gunakan ID stabil di Sheet dan MySQL saat mencoba ulang
+model SheetOperation {
+  id             BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId    BigInt               @map("workspace_id") @db.UnsignedBigInt
+  spreadsheetId  BigInt               @map("spreadsheet_id") @db.UnsignedBigInt
+  toolCallId     BigInt               @map("tool_call_id") @db.UnsignedBigInt
+  confirmationId BigInt?              @map("confirmation_id") @db.UnsignedBigInt
+  operationId    String               @map("operation_id") @db.VarChar(64)
+  action         String               @db.VarChar(64)
+  requestHash    Bytes                @map("request_hash") @db.Binary(32)
+  sheetRecordKey String?              @map("sheet_record_key") @db.VarChar(128)
+  status         SheetOperationStatus
+  attempts       Int                  @db.UnsignedInt
+  lastErrorCode  String?              @map("last_error_code") @db.VarChar(80)
+  completedAt    DateTime?            @map("completed_at") @db.DateTime(3)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace    Workspace     @relation("SheetOperationWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_operations_ibfk_1")
+  spreadsheet  Spreadsheet   @relation("SheetOperationSpreadsheet", fields: [workspaceId, spreadsheetId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_operations_ibfk_2")
+  toolCall     ToolCall      @relation("SheetOperationToolCall", fields: [workspaceId, toolCallId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_operations_ibfk_3")
+  confirmation Confirmation? @relation("SheetOperationConfirmation", fields: [workspaceId, confirmationId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "sheet_operations_ibfk_4")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@unique([workspaceId, operationId], map: "workspace_id_2")
+  @@unique([workspaceId, toolCallId], map: "workspace_id_3")
+  @@unique([workspaceId, confirmationId], map: "workspace_id_4")
+  @@index([workspaceId, spreadsheetId, status, createdAt], map: "workspace_id_5")
+  @@map("sheet_operations")
+}
+
+/// Notifikasi dashboard untuk pemilik
+model Notification {
+  id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId BigInt            @map("workspace_id") @db.UnsignedBigInt
+  ownerUserId BigInt            @map("owner_user_id") @db.UnsignedBigInt
+  title       String            @db.VarChar(180)
+  detail      String            @db.Text
+  level       NotificationLevel
+  readAt      DateTime?         @map("read_at") @db.DateTime(3)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace Workspace @relation("NotificationWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "notifications_ibfk_1")
+  ownerUser Workspace @relation("NotificationOwnerUser", fields: [workspaceId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: NoAction, map: "notifications_ibfk_2")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@index([workspaceId, ownerUserId, readAt, createdAt], map: "workspace_id_2")
+  @@map("notifications")
+}
+
+/// Aktivitas pengelolaan. Jangan menyimpan token atau isi chat
+model AuditLog {
+  id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId BigInt            @map("workspace_id") @db.UnsignedBigInt
+  ownerUserId BigInt?           @map("owner_user_id") @db.UnsignedBigInt
+  actorType   AuditLogActorType @map("actor_type")
+  action      String            @db.VarChar(90)
+  targetType  String            @map("target_type") @db.VarChar(64)
+  targetId    String?           @map("target_id") @db.VarChar(128)
+  outcome     AuditLogOutcome
+  requestId   String?           @map("request_id") @db.VarChar(100)
+  details     Json?
+  createdAt   DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace Workspace  @relation("AuditLogWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "audit_logs_ibfk_1")
+  ownerUser Workspace? @relation("AuditLogOwnerUser", fields: [workspaceId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: NoAction, map: "audit_logs_ibfk_2")
+
+  @@unique([workspaceId, id], map: "workspace_id")
+  @@index([workspaceId, createdAt], map: "workspace_id_2")
+  @@index([workspaceId, action, createdAt], map: "workspace_id_3")
+  @@index([workspaceId, ownerUserId], map: "workspace_id_4")
+  @@map("audit_logs")
+}
+
+enum UserStatus {
+  active
+  pending
+  suspended
+}
+
+enum AccountTokenPurpose {
+  verify_email
+  reset_password
+}
+
+enum WorkspaceSatuan {
+  jam
+  hari
+  sesi
+}
+
+enum WorkspaceStatus {
+  active
+  suspended
+  archived
+}
+
+enum GoogleConnectionStatus {
+  active
+  revoked
+  error
+}
+
+enum SpreadsheetStatus {
+  connected
+  analyzing
+  ready
+  drifted
+  disconnected
+  error
+}
+
+enum SchemaVersionStatus {
+  analyzing
+  review
+  approved
+  rejected
+  failed
+  retired
+}
+
+enum SchemaCheckStatus {
+  unchanged
+  changed
+  error
+}
+
+enum AgentStatus {
+  draft
+  active
+  paused
+  archived
+}
+
+enum AgentVersionStatus {
+  draft
+  compiled
+  published
+  retired
+}
+
+enum BotRequestStatus {
+  pending
+  confirmed
+  expired
+  failed
+  cancelled
+}
+
+enum TelegramBotStatus {
+  provisioning
+  active
+  paused
+  disconnected
+  error
+}
+
+enum TelegramUpdateStatus {
+  received
+  processing
+  done
+  failed
+}
+
+enum ConversationChannel {
+  telegram
+  simulator
+}
+
+enum ConversationStatus {
+  open
+  escalated
+  closed
+}
+
+enum MessageRole {
+  user
+  assistant
+  tool
+  system
+}
+
+enum MessageDeliveryStatus {
+  received
+  queued
+  sent
+  failed
+  local
+}
+
+enum AiTurnAction {
+  reply
+  tool_call
+  escalate_human
+  error
+}
+
+enum ConfirmationStatus {
+  pending
+  accepted
+  rejected
+  expired
+}
+
+enum ToolCallStatus {
+  requested
+  denied
+  succeeded
+  failed
+  unknown
+}
+
+enum SheetOperationStatus {
+  queued
+  running
+  applied
+  failed
+  uncertain
+  reconciled
+}
+
+enum NotificationLevel {
+  info
+  success
+  warning
+  error
+}
+
+enum AuditLogActorType {
+  owner
+  agent
+  system
+}
+
+enum AuditLogOutcome {
+  success
+  error
+}

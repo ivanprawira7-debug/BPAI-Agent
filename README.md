@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BPAI Agent
 
-## Getting Started
+BPAI Agent adalah prototipe aplikasi web untuk membantu pemilik UMKM merancang dan menguji bot pemesanan Telegram dengan Google Sheets sebagai sumber data. Pemilik usaha dapat mencoba alur pelanggan dari menanyakan ketersediaan sampai membuat atau membatalkan pesanan, lalu melihat dampaknya pada tabel dan riwayat aktivitas.
 
-First, run the development server:
+**Tahap 1 di branch integrasi-backend** menghubungkan halaman Simulasi Chat ke FastAPI. Python menjalankan aturan demo lokal dengan LLM_PROVIDER=mock. Browser menyimpan transaksi. Login, koneksi Google, Telegram dan publikasi bot masih berupa simulasi.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Menjalankan kedua layanan di Windows
+
+Gunakan Node.js 24, npm dan Python 3.11+. Dari folder utama di PowerShell, jalankan instalasi berikut satu kali. Jika python menunjuk ke 3.10, gunakan jalur Python 3.13 seperti di bawah ini.
+
+```powershell
+npm.cmd ci
+& "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" -m venv ai-service\.venv
+ai-service\.venv\Scripts\python.exe -m pip install -e "./ai-service[dev]"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Setelah instalasi, jalankan `npm.cmd run dev` dari folder utama. Buka [Simulasi Chat](http://localhost:3000/simulator). Periksa [health](http://127.0.0.1:8001/health) dan [Swagger UI](http://127.0.0.1:8001/docs) bila diperlukan. Ctrl+C menghentikan kedua proses. Mulai ulang setelah mengubah kode Python.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Alur pesan
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Browser mengirim pesan, maksimal 30 pesan sebelumnya, instruksi, fitur aktif, data unit dan ringkasan booking tanpa identitas pelanggan ke POST /api/chat.
+2. Server Next.js di src/app/api/chat/route.ts membentuk permintaan dan menambahkan X-Internal-Service-Key untuk POST /ai/v1/chat/turn. Selama demo, rute meneruskan snapshot lokal tanpa token Google.
+3. FastAPI memeriksa kunci dan menjalankan ai-service/app/demo.py untuk permintaan demo. Aturan Python memeriksa fitur aktif, durasi, tarif dan status unit. Mode mock tidak menafsirkan instruksi bebas atau menghubungi penyedia model eksternal.
+4. Browser menerapkan hasil ke WorkspaceContext dan memperbarui tabel serta log. dry_run pada log berarti Python tidak menulis ke Google Sheets. Jika Python mati, pesan gagal muncul tanpa transaksi lokal baru.
 
-## Learn More
+Untuk menjalankan layanan secara terpisah di Windows, gunakan `npm.cmd run dev:ai` dan `npm.cmd run dev:web` di dua terminal setelah mengatur kunci yang sama. Jalankan pengujian dari root dengan `ai-service\.venv\Scripts\python.exe -m pytest ai-service/tests -q` dan `node_modules\.bin\tsc.cmd --noEmit`.
 
-To learn more about Next.js, take a look at the following resources:
+### Layanan Python lainnya
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Layanan juga menyediakan endpoint untuk analisis tabel, deteksi perubahan struktur, kompilasi agen dan evaluasi. Lihat [kontrak integrasi](ai-service/docs/FULLSTACK_CONTRACT.md) dan [panduan Python](ai-service/README.md). Integrasi simulator menggunakan konfigurasi demo langsung. Proses kompilasi skema produksi dan pengelolaan OAuth belum terhubung ke antarmuka.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Alur pemilik usaha
 
-## Deploy on Vercel
+1. **Masuk atau daftar** — Dari halaman awal, pilih /register untuk mengisi profil usaha atau /login untuk langsung menuju /dashboard. Formulir dan tombol Google hanya mengarahkan pengguna ke halaman berikutnya.
+2. **Buat profil** — Di /onboarding/business, isi nama, kategori, satuan pemesanan dan zona waktu. Pilihan kategori mencakup rental PlayStation, lapangan atau ruang, barbershop atau salon, kamera atau alat, dan jasa lainnya. Kategori menentukan istilah tabel, awalan kode booking dan contoh yang ditampilkan.
+3. **Siapkan sumber data** — Di /integrations/sheets, hubungkan akun Google demo, lalu pilih spreadsheet yang sudah ada atau templat. Animasi analisis berjalan dengan timer dan menggunakan struktur contoh.
+4. **Tinjau struktur** — Di /schema/default, periksa kolom dan hubungan antartabel. Pada contoh rental, satu transaksi Penyewaan mengacu ke satu pelanggan melalui pelanggan_id dan satu unit Data_PS melalui unit_id. Persetujuan membuka /agents/default.
+5. **Atur agen** — Simpan konfigurasi agen dan coba percakapan singkat di halaman AI Agent. Gunakan /simulator untuk melihat perubahan pada data transaksi. Simulator utama mengirim pesan ke Python.
+6. **Coba publikasi** — Di /integrations/telegram, gunakan data uji untuk mencoba verifikasi dan publikasi. Status publikasi ditampilkan di aplikasi. Tautan t.me membuka Telegram sesuai nama bot yang dimasukkan. Publikasi lokal belum mendaftarkan webhook Telegram.
+7. **Pantau hasil** — Kembali ke /dashboard untuk melihat progres konfigurasi, aktivitas dan notifikasi. Gunakan /settings untuk mengubah profil, memutus integrasi demo atau mengatur ulang ruang kerja.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Mencoba satu transaksi
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Pilih kategori Rental PlayStation dan buka [Simulasi Chat](http://localhost:3000/simulator). Perhatikan balasan, detail operasi (trace) dan tabel di samping percakapan.
+
+| Pesan contoh | Cara simulator memprosesnya | Hasil yang dapat diperiksa |
+| --- | --- | --- |
+| Berapa tarif sewa PS5? | Memeriksa unit tersedia tanpa booking aktif | Kode unit dan tarif |
+| Booking PS5 2 jam | Memilih PS5 yang tersedia | Kode baru, status Aktif, unit Disewa dan biaya sesuai tarif |
+| Batalkan SW-004 | Memeriksa kode aktif yang ditulis pengguna. Ganti SW-004 dengan kode balasan sebelumnya | Status Dibatalkan dan unit tersedia lagi |
+
+Mode demo mengenali perintah langsung seperti Booking, Pesan dan Sewa dengan durasi sesuai kategori. Gunakan nama Pelanggan Demo, waktu bawaan pukul 19.00 dan tanggal lokal hari ini. Kata “besok” menggeser tanggal satu hari. Booking aktif memblokir unit sampai dibatalkan, termasuk untuk tanggal berbeda. Demo ini belum menghitung slot jadwal lintas tanggal.
+
+Sistem mencari pelanggan berdasarkan nama tanpa membedakan huruf besar dan kecil. Jika belum ada, sistem menambahkan pelanggan. Kode transaksi memakai awalan kategori dan jumlah transaksi ditambah satu. Total biaya dihitung dari tarif unit dikali durasi. Misalnya, tarif Rp15.000 per jam selama tiga jam menghasilkan Rp45.000.
+
+## Cara data disimpan
+
+Halaman Next.js menggunakan hook useWorkspace untuk membaca dan memperbarui data bersama. WorkspaceProvider memuat data awal dari src/lib/mock-data.ts dan membaca perubahan tersimpan dari localStorage dengan kunci `bpai_agent_workspace_state_v2`. Perubahan disimpan di browser dan disinkronkan antartab pada alamat situs yang sama.
+
+Profil, konfigurasi, status integrasi, unit, pelanggan, transaksi, aktivitas, notifikasi dan daftar API key dapat bertahan setelah halaman dimuat ulang. Pesan dan trace simulator berada di halaman. Mereset percakapan berbeda dari mereset seluruh ruang kerja. Gunakan reset demo di pengaturan untuk kembali ke data awal. Browser lain atau port berbeda memiliki penyimpanan terpisah.
+
+## Konfigurasi lingkungan
+
+Mode demo berjalan tanpa file tambahan. Untuk mengatur nilainya sendiri, salin .env.example ke .env.local di samping package.json jika file lokal belum ada.
+
+```powershell
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
+```
+
+| Variabel | Nilai bawaan | Fungsi |
+| --- | --- | --- |
+| NEXT_PUBLIC_USE_MOCK | true | Nilai false mengaktifkan HTTP untuk API lain seperti pembuatan kunci. |
+| NEXT_PUBLIC_API_URL | http://localhost:4000/api | Alamat dasar backend yang diakses browser. Sesuaikan jika backend tersedia. |
+
+Mulai ulang server setelah mengubah .env.local. Nilai NEXT_PUBLIC terlihat di browser. Gunakan data uji dan simpan token rahasia di backend.
+
+Simulator selalu memanggil /api/chat. AI_SERVICE_URL bawaan http://127.0.0.1:8001. npm run dev menghasilkan INTERNAL_SERVICE_KEY acak bersama saat startup jika kosong. Jika menjalankan layanan terpisah, atur kunci privat yang sama minimal 16 karakter di .env.local dan ai-service/.env. Gunakan LLM_PROVIDER=mock seperti di [templat Python](ai-service/.env.example). Tidak diperlukan kunci Gemini.
+
+## API lain
+
+Alamat port 4000 mengacu pada API perantara yang belum tersedia di branch ini. Kontrak dan autentikasi FastAPI di port 8001 berbeda. Simpan INTERNAL_SERVICE_KEY di sisi server. Selain simulator, pembuatan kunci di /settings/api-keys yang memakai klien src/lib/api.ts. Dalam mode demo, generateApiKey membuat string acak lokal. Dalam mode HTTP, halaman mengirim POST /settings/api-keys dengan name dan scope serta mengharapkan record dan plainKey. Pencabutan kunci masih mengubah status lokal. Pengaturan ini terpisah dari /api/chat.
+
+Fungsi lain yang sudah didefinisikan di klien untuk pengembangan backend berikutnya meliputi GET /workspace/overview, GET /sheets/schema, POST /sheets/schema/approve, PUT /agents/{id}, GET /settings/api-keys dan POST /integrations/telegram/publish. Semua jalur relatif terhadap NEXT_PUBLIC_API_URL.
+
+## Panduan kode
+
+| Lokasi | Tanggung jawab |
+| --- | --- |
+| src/app | Rute Next.js, formulir dan interaksi tiap halaman |
+| src/app/simulator/page.tsx | Pemilihan tindakan dari pesan, respons dan trace |
+| src/context/WorkspaceContext.tsx | Penyimpanan browser, perubahan status unit dan transaksi |
+| src/lib/category-presets.ts | Istilah dan contoh per kategori bisnis |
+| src/lib/mock-data.ts | Tipe data, data awal dan skenario contoh |
+| src/components | Navigasi dashboard, formulir autentikasi, halaman pemasaran dan komponen UI |
+
+Proyek menggunakan Next.js 16, React 19, TypeScript dan Tailwind CSS 4. Jalankan `npm.cmd run lint` untuk pemeriksaan ESLint, `npm.cmd run build` untuk membuat build produksi dan `npm.cmd start` untuk menjalankan hasil build.
