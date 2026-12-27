@@ -1,56 +1,25 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Eye, EyeSlash, GoogleLogo, XCircle } from "@phosphor-icons/react";
+import { ArrowLeft, GoogleLogo, XCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 
 interface AuthSplitCardProps {
   mode: "login" | "register";
+  error?: string;
 }
 
-export function AuthSplitCard({ mode }: AuthSplitCardProps) {
-  const router = useRouter();
+export function AuthSplitCard({ mode, error }: AuthSplitCardProps) {
   const isRegister = mode === "register";
+  const [pending, setPending] = useState(false);
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState<{
-    fullName?: string;
-    email?: string;
-    password?: string;
-  }>({});
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextErrors: { fullName?: string; email?: string; password?: string } = {};
-
-    if (isRegister && fullName.trim().length < 2) {
-      nextErrors.fullName = "Masukkan nama lengkap minimal 2 karakter.";
-    }
-    if (!email.trim() || !email.includes("@")) {
-      nextErrors.email = "Masukkan alamat email yang valid.";
-    }
-    if (password.length < 6) {
-      nextErrors.password = "Kata sandi minimal 6 karakter.";
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      return;
-    }
-
-    setErrors({});
-    router.push(isRegister ? "/onboarding/business" : "/dashboard");
-  }
-
-  function handleGoogleAuth() {
-    router.push(isRegister ? "/onboarding/business" : "/dashboard");
-  }
+  useEffect(() => {
+    // Aktifkan kembali tombol bila pengguna kembali dari halaman pemilihan akun.
+    const onShow = () => setPending(false);
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] px-4 py-8 sm:px-6 sm:py-12 flex flex-col items-center justify-center">
@@ -73,7 +42,7 @@ export function AuthSplitCard({ mode }: AuthSplitCardProps) {
                 backgroundImage:
                   "linear-gradient(155deg, #1D1D1F 0%, #0066D6 62%, #007AFF 100%)",
               }}
-              className="flex h-full min-h-[240px] flex-col justify-between rounded-[18px] p-6 text-[#FFFFFF] md:min-h-[540px] md:p-7"
+              className="flex h-full min-h-[240px] flex-col justify-between rounded-[18px] p-6 text-[#FFFFFF] md:min-h-[420px] md:p-7"
             >
               <div className="flex items-center gap-2.5">
                 <span
@@ -107,135 +76,26 @@ export function AuthSplitCard({ mode }: AuthSplitCardProps) {
               <h1 className="text-2xl font-bold tracking-tight text-[#1D1D1F]">
                 {isRegister ? "Buat Akun BPAI Agent" : "Masuk ke BPAI Agent"}
               </h1>
-              <p className="mt-1.5 text-sm text-[#6E6E73]">
+              <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
                 {isRegister
-                  ? "Mulai hubungkan Google Sheets usaha Anda ke bot Telegram."
-                  : "Lanjutkan pengelolaan bot booking dan spreadsheet usaha Anda."}
+                  ? "Gunakan akun Google Anda, lalu lengkapi profil usaha."
+                  : "Gunakan akun Google pemilik usaha untuk membuka dashboard."}
               </p>
-
-              <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-4">
-                {isRegister && (
-                  <Input
-                    id="auth-fullname"
-                    label="Nama Lengkap"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="Contoh: Raka Pratama"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    error={errors.fullName}
-                    required
-                  />
-                )}
-
-                <Input
-                  id="auth-email"
-                  label="Alamat Email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="nama@usahaanda.id"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  error={errors.email}
-                  required
-                />
-
-                {/* Input Kata Sandi dengan toggle lihat/sembunyikan */}
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="auth-password"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-[#1D1D1F]"
-                  >
-                    <span>Kata Sandi</span>
-                    <span className="text-[#C81E1E]" aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="auth-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete={isRegister ? "new-password" : "current-password"}
-                      placeholder="Minimal 6 karakter"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      aria-invalid={Boolean(errors.password) || undefined}
-                      aria-describedby={errors.password ? "auth-password-error" : undefined}
-                      className={`min-h-[44px] w-full rounded-[10px] border bg-[#FFFFFF] pl-3.5 pr-12 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition-colors ${
-                        errors.password
-                          ? "border-[#C81E1E]"
-                          : "border-[#8E8E93] hover:border-[#1D1D1F]"
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-[8px] text-[#6E6E73] hover:bg-[#F5F5F7] hover:text-[#1D1D1F]"
-                    >
-                      {showPassword ? (
-                        <EyeSlash size={18} weight="regular" aria-hidden="true" />
-                      ) : (
-                        <Eye size={18} weight="regular" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                  {errors.password && (
-                    <p
-                      id="auth-password-error"
-                      role="alert"
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C81E1E]"
-                    >
-                      <XCircle size={15} weight="fill" aria-hidden="true" className="shrink-0" />
-                      <span>{errors.password}</span>
-                    </p>
-                  )}
-                </div>
-
-                <Button type="submit" variant="primary" fullWidth className="mt-1">
-                  {isRegister ? "Buat Akun Baru" : "Masuk ke Dashboard"}
+              {error && (
+                <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-[#FFF1F0] p-3 text-sm text-[#B42318]">
+                  <XCircle size={18} weight="fill" className="mt-0.5 shrink-0" />
+                  {error}
+                </p>
+              )}
+              <form action="/api/auth/google" method="get" className="mt-7" onSubmit={() => setPending(true)}>
+                <Button type="submit" variant="secondary" fullWidth loading={pending}
+                  leftIcon={<GoogleLogo size={20} weight="bold" className="text-[#0066D6]" />}>
+                  {pending ? "Membuka Google…" : "Lanjutkan dengan Google"}
                 </Button>
               </form>
-
-              <div className="my-5 flex items-center gap-3">
-                <span className="h-px flex-1 bg-[#E5E5EA]" aria-hidden="true" />
-                <span className="text-xs font-medium text-[#6E6E73]">atau</span>
-                <span className="h-px flex-1 bg-[#E5E5EA]" aria-hidden="true" />
-              </div>
-
-              <Button
-                type="button"
-                variant="secondary"
-                fullWidth
-                onClick={handleGoogleAuth}
-                leftIcon={<GoogleLogo size={18} weight="bold" />}
-              >
-                Lanjutkan dengan Google
-              </Button>
-
-              <p className="mt-6 text-center text-sm text-[#6E6E73]">
-                {isRegister ? (
-                  <>
-                    Sudah punya akun?{" "}
-                    <Link
-                      href="/login"
-                      className="font-semibold text-[#0066D6] hover:underline"
-                    >
-                      Masuk di sini
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    Belum punya akun?{" "}
-                    <Link
-                      href="/register"
-                      className="font-semibold text-[#0066D6] hover:underline"
-                    >
-                      Buat Akun Baru
-                    </Link>
-                  </>
-                )}
+              <p className="mt-5 text-sm leading-relaxed text-[#6E6E73]">
+                Akun baru dibuat otomatis saat pertama kali masuk.
+                Akses Google Sheets diminta terpisah setelah profil usaha selesai.
               </p>
             </div>
           </div>

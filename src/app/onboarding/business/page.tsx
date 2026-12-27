@@ -2,11 +2,10 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CheckCircle, SignOut, Table } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Input";
-import { useWorkspace } from "@/context/WorkspaceContext";
+import { saveWorkspace } from "@/lib/workspace-profile";
 import { getCategoryPreset, type BookingUnitType } from "@/lib/category-presets";
 
 const CATEGORY_OPTIONS = [
@@ -29,19 +28,10 @@ const TIMEZONE_OPTIONS = [
   { value: "WIT (UTC+9)", label: "WIT (UTC+9)" },
 ];
 
-function computeInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "RN";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  if (name.trim().toLowerCase() === "rental ps nusantara") return "RN";
-  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
-}
-
 export default function BusinessOnboardingPage() {
-  const router = useRouter();
-  const { applyCategoryPreset, updateBusinessProfile } = useWorkspace();
-
-  const [businessName, setBusinessName] = useState("Rental PS Nusantara");
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [businessName, setBusinessName] = useState("");
   const [category, setCategory] = useState("Rental PlayStation");
   const [customBusinessType, setCustomBusinessType] = useState("");
   const [bookingUnit, setBookingUnit] = useState<BookingUnitType>("sesi");
@@ -55,7 +45,7 @@ export default function BusinessOnboardingPage() {
   const isCustomCategory = category === "Usaha Jasa Lainnya";
   const previewPreset = getCategoryPreset(category, customBusinessType, bookingUnit);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     let hasError = false;
 
@@ -73,29 +63,23 @@ export default function BusinessOnboardingPage() {
       setCustomTypeError(undefined);
     }
 
-    if (hasError) return;
-
-    const shortZone = timezone.split(" ")[0] || "WIB";
-
-    applyCategoryPreset(category, {
-      businessName: businessName.trim(),
-      customBusinessType: isCustomCategory ? customBusinessType.trim() : undefined,
-      bookingUnit: isCustomCategory ? bookingUnit : previewPreset.unitLabel,
-      resetProgress: true,
-    });
-
-    updateBusinessProfile({
-      name: businessName.trim(),
-      initials: computeInitials(businessName),
-      category,
-      openTime,
-      closeTime,
-      timezone,
-      operatingHours: `${openTime} - ${closeTime} ${shortZone}`,
-      description: description.trim() || undefined,
-    });
-
-    router.push("/dashboard");
+    if (hasError || busy) return;
+    setBusy(true);
+    setSubmitError("");
+    try {
+      const id = await saveWorkspace({
+        name: businessName, category, timezone, description,
+        customBusinessType: isCustomCategory ? customBusinessType.trim() : undefined,
+        bookingUnit: isCustomCategory ? bookingUnit : previewPreset.unitLabel,
+      });
+      try {
+        localStorage.setItem("bpai_hours_" + id, JSON.stringify({ openTime, closeTime }));
+      } catch { /* Profil di server tetap tersimpan. */ }
+      window.location.replace("/dashboard");
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Profil belum tersimpan. Coba lagi.");
+      setBusy(false);
+    }
   }
 
   return (
@@ -119,7 +103,7 @@ export default function BusinessOnboardingPage() {
         >
           <li className="inline-flex items-center gap-1.5 text-[#1B7A32]">
             <CheckCircle size={16} weight="fill" aria-hidden="true" />
-            <span>1. Akun Dibuat</span>
+            <span>1. Akun Google</span>
           </li>
           <li aria-hidden="true" className="h-px w-6 bg-[#E5E5EA]" />
           <li className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#E8F2FF] px-2.5 py-1 text-[#0066D6]">
@@ -127,20 +111,21 @@ export default function BusinessOnboardingPage() {
           </li>
         </ol>
 
-        <Link
-          href="/login"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-sm font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
-        >
-          <SignOut size={16} weight="regular" aria-hidden="true" />
-          <span>Keluar</span>
-        </Link>
+        <form action="/api/auth/logout" method="post">
+          <button type="submit"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-sm font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
+          >
+            <SignOut size={16} weight="regular" aria-hidden="true" />
+            <span>Keluar</span>
+          </button>
+        </form>
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
         <div className="mb-4 flex items-center gap-2.5 text-xs font-semibold sm:hidden">
           <span className="inline-flex items-center gap-1 text-[#1B7A32]">
             <CheckCircle size={15} weight="fill" aria-hidden="true" />
-            <span>1. Akun Dibuat</span>
+            <span>1. Akun Google</span>
           </span>
           <span aria-hidden="true" className="text-[#8E8E93]">/</span>
           <span className="rounded-[8px] bg-[#E8F2FF] px-2 py-0.5 text-[#0066D6]">
@@ -261,7 +246,8 @@ export default function BusinessOnboardingPage() {
             />
 
             <div className="pt-1">
-              <Button type="submit" variant="primary" fullWidth>
+              {submitError && <p role="alert" className="mb-3 text-sm text-red-700">{submitError}</p>}
+              <Button type="submit" variant="primary" fullWidth loading={busy}>
                 Buat Workspace &amp; Lanjut
               </Button>
             </div>

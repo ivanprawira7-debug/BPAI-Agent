@@ -9,13 +9,13 @@ import {
   Key,
   PaperPlaneTilt,
   WarningCircle,
-  X,
 } from "@phosphor-icons/react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Input";
+import { saveWorkspace } from "@/lib/workspace-profile";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getCategoryPreset, type BookingUnitType } from "@/lib/category-presets";
 
@@ -71,14 +71,9 @@ export default function SettingsPage() {
   const [closeTime, setCloseTime] = useState(businessProfile.closeTime ?? "23:00");
   const [timezone, setTimezone] = useState(businessProfile.timezone ?? "WIB (UTC+7)");
   const [description, setDescription] = useState(businessProfile.description ?? "");
-  const [ownerName, setOwnerName] = useState(businessProfile.ownerName ?? "Budi Santoso");
+  const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [passwordError, setPasswordError] = useState<string | undefined>(undefined);
 
   const [disconnectModalOpen, setDisconnectModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -89,7 +84,6 @@ export default function SettingsPage() {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setPasswordModalOpen(false);
         setDisconnectModalOpen(false);
         setDeleteModalOpen(false);
       }
@@ -103,7 +97,7 @@ export default function SettingsPage() {
     window.setTimeout(() => setSavedNotice(null), 3500);
   }
 
-  function handleSaveBusiness(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSaveBusiness(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (name.trim().length < 2) {
       setNameError("Nama usaha minimal 2 karakter.");
@@ -119,6 +113,20 @@ export default function SettingsPage() {
       (isCustom &&
         (customBusinessType.trim() !== (businessProfile.customBusinessType ?? "") ||
           bookingUnit !== (businessProfile.bookingUnit ?? "sesi")));
+
+    if (saving) return;
+    setSaving(true);
+    try {
+      await saveWorkspace({
+        id: businessProfile.id, name, category, timezone, description, bookingUnit,
+        customBusinessType,
+      });
+    } catch (error) {
+      setNameError(error instanceof Error ? error.message : "Gagal menyimpan profil.");
+      return;
+    } finally {
+      setSaving(false);
+    }
 
     if (categoryChanged) {
       applyCategoryPreset(category, {
@@ -142,7 +150,6 @@ export default function SettingsPage() {
       timezone,
       operatingHours: `${openTime} - ${closeTime} ${shortZone}`,
       description: description.trim(),
-      ownerName: ownerName.trim() || "Budi Santoso",
     });
 
     showNotice(
@@ -155,6 +162,8 @@ export default function SettingsPage() {
   function handleCancelBusiness() {
     setName(businessProfile.name);
     setCategory(businessProfile.category);
+    setCustomBusinessType(businessProfile.customBusinessType ?? "");
+    setBookingUnit(businessProfile.bookingUnit ?? "sesi");
     setOpenTime(businessProfile.openTime ?? "09:00");
     setCloseTime(businessProfile.closeTime ?? "23:00");
     setTimezone(businessProfile.timezone ?? "WIB (UTC+7)");
@@ -162,18 +171,6 @@ export default function SettingsPage() {
     setNameError(undefined);
   }
 
-  function handlePasswordSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!currentPassword || newPassword.length < 6) {
-      setPasswordError("Isi kata sandi saat ini dan kata sandi baru minimal 6 karakter.");
-      return;
-    }
-    setPasswordError(undefined);
-    setPasswordModalOpen(false);
-    setCurrentPassword("");
-    setNewPassword("");
-    showNotice("Kata sandi akun pengelola berhasil diperbarui.");
-  }
 
   function handleConfirmDisconnect() {
     disconnectIntegrations();
@@ -314,7 +311,7 @@ export default function SettingsPage() {
                     >
                       Batal
                     </Button>
-                    <Button type="submit" variant="primary">
+                    <Button type="submit" variant="primary" loading={saving}>
                       Simpan Perubahan
                     </Button>
                   </div>
@@ -334,8 +331,8 @@ export default function SettingsPage() {
                 <Input
                   id="settings-owner-name"
                   label="Nama Pengelola"
-                  value={ownerName}
-                  onChange={(e) => setOwnerName(e.target.value)}
+                  value={businessProfile.ownerName ?? ""}
+                  readOnly
                 />
 
                 <div className="flex flex-col gap-1.5">
@@ -351,7 +348,7 @@ export default function SettingsPage() {
                   <input
                     id="settings-owner-email"
                     type="email"
-                    value={businessProfile.ownerEmail ?? "admin@rentalpsnusantara.id"}
+                    value={businessProfile.ownerEmail ?? ""}
                     readOnly
                     disabled
                     className="min-h-[44px] w-full rounded-[10px] border border-[#E5E5EA] bg-[#F5F5F7] px-3.5 py-2.5 font-mono text-sm text-[#6E6E73]"
@@ -360,23 +357,12 @@ export default function SettingsPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E5EA] pt-4">
                   <div>
-                    <p className="text-sm font-medium text-[#1D1D1F]">
-                      Kata Sandi
-                    </p>
-                    <p className="text-xs text-[#6E6E73]">
-                      Gunakan kombinasi minimal 6 karakter yang kuat.
-                    </p>
+                    <p className="text-sm font-medium text-[#1D1D1F]">Akun Google</p>
+                    <p className="text-xs text-[#6E6E73]">Kelola keamanan akun melalui Google.</p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      setPasswordError(undefined);
-                      setPasswordModalOpen(true);
-                    }}
-                  >
-                    Ubah Kata Sandi
-                  </Button>
+                  <form action="/api/auth/logout" method="post">
+                    <Button type="submit" variant="secondary">Keluar</Button>
+                  </form>
                 </div>
               </CardContent>
             </Card>
@@ -492,7 +478,7 @@ export default function SettingsPage() {
 
                 <div className="border-t border-[#E5E5EA] pt-4 flex flex-col gap-2">
                   <p className="text-sm font-semibold text-[#1D1D1F]">
-                    Hapus Workspace
+                    Reset Data Demo
                   </p>
                   <p className="text-xs leading-relaxed text-[#6E6E73]">
                     Mereset seluruh pengaturan workspace ke kondisi awal (0/4). File Google Sheets asli di Google Drive Anda tidak ikut terhapus.
@@ -503,7 +489,7 @@ export default function SettingsPage() {
                       variant="danger"
                       onClick={() => setDeleteModalOpen(true)}
                     >
-                      Hapus Workspace
+                      Reset Data Demo
                     </Button>
                   </div>
                 </div>
@@ -513,69 +499,6 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Modal Ubah Kata Sandi */}
-      {passwordModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-password-title"
-          onClick={() => setPasswordModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 id="modal-password-title" className="text-lg font-bold text-[#1D1D1F]">
-                Ubah Kata Sandi
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPasswordModalOpen(false)}
-                aria-label="Tutup modal"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[#6E6E73] hover:bg-[#F5F5F7]"
-              >
-                <X size={18} weight="bold" aria-hidden="true" />
-              </button>
-            </div>
-
-            <form onSubmit={handlePasswordSubmit} noValidate className="mt-4 flex flex-col gap-4">
-              <Input
-                id="pwd-current"
-                label="Kata Sandi Saat Ini"
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-              />
-              <Input
-                id="pwd-new"
-                label="Kata Sandi Baru"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                error={passwordError}
-                required
-              />
-              <div className="mt-2 flex items-center justify-end gap-2.5">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setPasswordModalOpen(false)}
-                >
-                  Batal
-                </Button>
-                <Button type="submit" variant="primary">
-                  Simpan Kata Sandi
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Konfirmasi Putuskan Koneksi */}
       {disconnectModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
@@ -610,7 +533,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Modal Konfirmasi Hapus Workspace */}
+      {/* Modal Konfirmasi Reset Data Demo */}
       {deleteModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
@@ -624,10 +547,10 @@ export default function SettingsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id="modal-delete-title" className="text-lg font-bold text-[#1D1D1F]">
-              Hapus &amp; Reset Workspace?
+              Reset Data Demo?
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
-              Semua progres pengaturan workspace akan dikembalikan ke kondisi awal (0/4).{" "}
+              Data simulasi di browser ini akan kembali ke kondisi awal (0/4). Akun Google dan profil bisnis Anda tetap tersimpan.{" "}
               <strong className="font-semibold text-[#1D1D1F]">
                 File Google Sheets asli di Google Drive Anda tidak ikut terhapus.
               </strong>
@@ -641,7 +564,7 @@ export default function SettingsPage() {
                 Batal
               </Button>
               <Button type="button" variant="danger" onClick={handleConfirmDeleteWorkspace}>
-                Ya, Hapus Workspace
+                Ya, Reset Data Demo
               </Button>
             </div>
           </div>

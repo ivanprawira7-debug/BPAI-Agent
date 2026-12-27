@@ -1,5 +1,10 @@
+import { currentOwner } from "@/lib/server/session";
+
 export async function POST(request: Request) {
   const fail = (error: string, status: number) => Response.json({ error }, { status });
+  const owner = await currentOwner();
+  if (!owner) return fail("Sesi berakhir. Silakan masuk kembali.", 401);
+  if (!owner.workspace) return fail("Lengkapi profil usaha terlebih dahulu.", 403);
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) return fail("Kunci internal belum diatur. Jalankan npm run dev.", 503);
   const body = await request.json().catch(() => null);
@@ -16,7 +21,7 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json", "X-Internal-Service-Key": key },
       body: JSON.stringify({
-        business_id: "demo",
+        business_id: owner.workspace.id.toString(),
         conversation_id: crypto.randomUUID(),
         user_message: body.prompt,
         history: body.history.slice(-30),

@@ -1,5 +1,5 @@
-import { AuthSplitCard } from "@/components/auth/AuthSplitCard";
+import { AuthPage } from "@/components/auth/AuthPage";
 
-export default function LoginPage() {
-  return <AuthSplitCard mode="login" />;
+export default function Page({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  return <AuthPage mode="login" searchParams={searchParams} />;
 }

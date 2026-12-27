@@ -8,6 +8,7 @@ import {
   ArrowCounterClockwise,
   Bell,
   CaretDown,
+  SignOut,
   ChatCircleDots,
   CheckCircle,
   Database,
@@ -609,7 +610,7 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                       {businessProfile.name}
                     </p>
                     <p className="font-mono text-xs text-[#6E6E73] truncate">
-                      {businessProfile.telegramBotUsername}
+                      {businessProfile.ownerEmail}
                     </p>
                   </div>
 
@@ -623,6 +624,12 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                       <GearSix size={18} weight="regular" aria-hidden="true" className="text-[#6E6E73]" />
                       <span>Pengaturan Workspace</span>
                     </Link>
+                    <form action="/api/auth/logout" method="post">
+                      <button type="submit" role="menuitem"
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium text-[#B42318] hover:bg-[#FFF1F0]">
+                        <SignOut size={18} aria-hidden="true" /> Keluar
+                      </button>
+                    </form>
                   </div>
 
                   <div className="my-1.5 border-t border-[#E5E5EA]" />

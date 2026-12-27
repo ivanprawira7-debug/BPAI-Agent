@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { WorkspaceProvider } from "@/context/WorkspaceContext";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -34,7 +33,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${ibmPlexMono.variable} h-full`}
     >
       <body className="min-h-full bg-[#FFFFFF] text-[#1D1D1F] antialiased">
-        <WorkspaceProvider>{children}</WorkspaceProvider>
+        {children}
       </body>
     </html>
   );

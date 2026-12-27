@@ -2,7 +2,7 @@
 
 BPAI Agent adalah prototipe aplikasi web untuk membantu pemilik UMKM merancang dan menguji bot pemesanan Telegram dengan Google Sheets sebagai sumber data. Pemilik usaha dapat mencoba alur pelanggan dari menanyakan ketersediaan sampai membuat atau membatalkan pesanan, lalu melihat dampaknya pada tabel dan riwayat aktivitas.
 
-**Tahap 1 di branch integrasi-backend** menghubungkan halaman Simulasi Chat ke FastAPI. Python menjalankan aturan demo lokal dengan LLM_PROVIDER=mock. Browser menyimpan transaksi. Login, koneksi Google, Telegram dan publikasi bot masih berupa simulasi.
+**Tahap 1 di branch integrasi-backend** menghubungkan halaman Simulasi Chat ke FastAPI. Python menjalankan aturan demo lokal dengan LLM_PROVIDER=mock. Browser menyimpan transaksi. Login Google, sesi, dan profil bisnis menggunakan MySQL. Koneksi Sheets, Telegram dan publikasi bot masih berupa simulasi.
 
 ## Menjalankan kedua layanan di Windows
 
@@ -10,11 +10,18 @@ Gunakan Node.js 24, npm dan Python 3.11+. Dari folder utama di PowerShell, jalan
 
 ```powershell
 npm.cmd ci
+npm.cmd run db:generate
 & "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" -m venv ai-service\.venv
 ai-service\.venv\Scripts\python.exe -m pip install -e "./ai-service[dev]"
 ```
 
-Setelah instalasi, jalankan `npm.cmd run dev` dari folder utama. Buka [Simulasi Chat](http://localhost:3000/simulator). Periksa [health](http://127.0.0.1:8001/health) dan [Swagger UI](http://127.0.0.1:8001/docs) bila diperlukan. Ctrl+C menghentikan kedua proses. Mulai ulang setelah mengubah kode Python.
+### Login Google
+
+1. Siapkan [MySQL dengan Prisma](prisma/README.md) dan pastikan `npm.cmd run db:status` menunjukkan migrasi lengkap.
+2. Buat OAuth Client jenis **Web application** di Google Auth Platform. Daftarkan `http://localhost:3000/api/auth/callback/google` di **Authorized redirect URIs**. Jika aplikasi masih dalam pengujian, pastikan akun pemilik diizinkan pada Audience.
+3. Isi DATABASE_URL, GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di .env pada root. APP_URL bawaan http://localhost:3000. Jika domain berubah, sesuaikan APP_URL dan callback Google. Gunakan HTTPS untuk produksi.
+4. Jalankan `npm.cmd run dev` dari root. Buka [Login](http://localhost:3000/login) dan pilih **Lanjutkan dengan Google**. Akun dibuat otomatis. Lengkapi profil usaha, cek email di Pengaturan, lalu keluar dan masuk kembali. Sesi berlaku tujuh hari atau sampai logout. Login hanya meminta openid, email dan profile.
+5. Setelah login, buka [Simulasi Chat](http://localhost:3000/simulator). Periksa [health](http://127.0.0.1:8001/health) dan [Swagger UI](http://127.0.0.1:8001/docs) jika perlu. Ctrl+C menghentikan kedua layanan. Mulai ulang setelah mengubah kode Python atau .env.
 
 ### Alur pesan
 
@@ -31,7 +38,7 @@ Layanan juga menyediakan endpoint untuk analisis tabel, deteksi perubahan strukt
 
 ## Alur pemilik usaha
 
-1. **Masuk atau daftar** — Dari halaman awal, pilih /register untuk mengisi profil usaha atau /login untuk langsung menuju /dashboard. Formulir dan tombol Google hanya mengarahkan pengguna ke halaman berikutnya.
+1. **Masuk atau daftar** — /login dan /register menggunakan Google. Pengguna tanpa profil usaha diarahkan ke /onboarding/business, pemilik dengan profil aktif menuju /dashboard.
 2. **Buat profil** — Di /onboarding/business, isi nama, kategori, satuan pemesanan dan zona waktu. Pilihan kategori mencakup rental PlayStation, lapangan atau ruang, barbershop atau salon, kamera atau alat, dan jasa lainnya. Kategori menentukan istilah tabel, awalan kode booking dan contoh yang ditampilkan.
 3. **Siapkan sumber data** — Di /integrations/sheets, hubungkan akun Google demo, lalu pilih spreadsheet yang sudah ada atau templat. Animasi analisis berjalan dengan timer dan menggunakan struktur contoh.
 4. **Tinjau struktur** — Di /schema/default, periksa kolom dan hubungan antartabel. Pada contoh rental, satu transaksi Penyewaan mengacu ke satu pelanggan melalui pelanggan_id dan satu unit Data_PS melalui unit_id. Persetujuan membuka /agents/default.
@@ -55,13 +62,13 @@ Sistem mencari pelanggan berdasarkan nama tanpa membedakan huruf besar dan kecil
 
 ## Cara data disimpan
 
-Halaman Next.js menggunakan hook useWorkspace untuk membaca dan memperbarui data bersama. WorkspaceProvider memuat data awal dari src/lib/mock-data.ts dan membaca perubahan tersimpan dari localStorage dengan kunci `bpai_agent_workspace_state_v2`. Perubahan disimpan di browser dan disinkronkan antartab pada alamat situs yang sama.
+Identitas Google, pemilik dan profil inti disimpan di MySQL. Data demo dan jam operasional disimpan terpisah untuk setiap workspace di browser. Perubahan demo disimpan di browser dan disinkronkan antartab pada alamat situs yang sama.
 
 Profil, konfigurasi, status integrasi, unit, pelanggan, transaksi, aktivitas, notifikasi dan daftar API key dapat bertahan setelah halaman dimuat ulang. Pesan dan trace simulator berada di halaman. Mereset percakapan berbeda dari mereset seluruh ruang kerja. Gunakan reset demo di pengaturan untuk kembali ke data awal. Browser lain atau port berbeda memiliki penyimpanan terpisah.
 
 ## Konfigurasi lingkungan
 
-Mode demo berjalan tanpa file tambahan. Untuk mengatur nilainya sendiri, salin .env.example ke .env.local di samping package.json jika file lokal belum ada.
+Login memerlukan kredensial Google dan MySQL di .env. Simulator menggunakan mock secara bawaan. Untuk mengatur nilainya sendiri, salin .env.example ke .env.local di samping package.json jika file lokal belum ada.
 
 ```powershell
 if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
