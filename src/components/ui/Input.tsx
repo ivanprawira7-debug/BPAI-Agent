@@ -23,7 +23,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
     : undefined;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 max-w-full flex-col gap-1.5">
       <label
         htmlFor={id}
         className="text-sm font-medium text-[#1D1D1F] inline-flex items-center gap-1"
@@ -42,7 +42,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={describedBy}
         className={cn(
-          "min-h-[44px] w-full rounded-[10px] border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition-colors",
+          "min-h-[44px] min-w-0 max-w-full w-full rounded-[10px] border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition-colors",
           error
             ? "border-[#C81E1E]"
             : "border-[#8E8E93] hover:border-[#1D1D1F]",

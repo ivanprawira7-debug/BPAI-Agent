@@ -17,10 +17,12 @@ ai-service\.venv\Scripts\python.exe -m pip install -e "./ai-service[dev]"
 
 ### Login Google
 
+Untuk branding OAuth publik, isi `NEXT_PUBLIC_SUPPORT_EMAIL` dengan alamat dukungan yang menerima pertanyaan pengguna. Setelah domain HTTPS siap, gunakan `https://domain-anda.com/privacy` sebagai **Application privacy policy link** dan `https://domain-anda.com/terms` sebagai **Application terms of service link**. Kedua halaman dapat dibuka tanpa login dan ditautkan dari footer halaman utama. Tinjau isi kebijakan agar sesuai dengan praktik operasional dan penyedia layanan yang Anda pilih sebelum diajukan ke Google.
+
 1. Siapkan [MySQL dengan Prisma](prisma/README.md) dan pastikan `npm.cmd run db:status` menunjukkan migrasi lengkap.
 2. Buat OAuth Client jenis **Web application** di Google Auth Platform. Daftarkan `http://localhost:3000/api/auth/callback/google` di **Authorized redirect URIs**. Jika aplikasi masih dalam pengujian, pastikan akun pemilik diizinkan pada Audience.
 3. Isi DATABASE_URL, GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di .env pada root. APP_URL bawaan http://localhost:3000. Jika domain berubah, sesuaikan APP_URL dan callback Google. Gunakan HTTPS untuk produksi.
-4. Jalankan `npm.cmd run dev` dari root. Buka [Login](http://localhost:3000/login) dan pilih **Lanjutkan dengan Google**. Akun dibuat otomatis. Lengkapi profil usaha, cek email di Pengaturan, lalu keluar dan masuk kembali. Sesi berlaku tujuh hari atau sampai logout. Login hanya meminta openid, email dan profile.
+4. Jalankan `npm.cmd run dev` dari root. Buka [halaman utama](http://localhost:3000/) dan pilih **Masuk** atau **Mulai Gratis** untuk langsung menuju login Google. Akun dibuat otomatis. Lengkapi profil usaha, cek email di Pengaturan, lalu keluar dan masuk kembali. Sesi berlaku tujuh hari atau sampai logout. Login hanya meminta openid, email dan profile.
 5. Setelah login, buka [Simulasi Chat](http://localhost:3000/simulator). Periksa [health](http://127.0.0.1:8001/health) dan [Swagger UI](http://127.0.0.1:8001/docs) jika perlu. Ctrl+C menghentikan kedua layanan. Mulai ulang setelah mengubah kode Python atau .env.
 
 ### Google Sheets milik pemilik
@@ -29,11 +31,20 @@ ai-service\.venv\Scripts\python.exe -m pip install -e "./ai-service[dev]"
 - Buka [Integrasi Google Sheets](http://localhost:3000/integrations/sheets), tekan **Hubungkan Google Sheets**, setujui akses, lalu tekan **Pilih Google Sheets**. Izin drive.file berlaku untuk file yang dipilih atau dibuat lewat aplikasi. Pratinjau membaca metadata dan baris pertama setiap tab. Gunakan **Baca Ulang** setelah mengubah judul kolom. Pilih Ganti Spreadsheet untuk mengganti file aktif.
 - Di [Struktur Data](http://localhost:3000/schema/default), tekan **Analisis Struktur Sheet**. Next.js membaca maksimal 50 baris sampel per tab dan mengirimnya hanya ke Python AI Service melalui server. Python membuat profil, menyamarkan contoh data pelanggan sebelum mengirim ringkasannya ke Gemini, lalu mengembalikan usulan pemetaan. Hasil disimpan sebagai draft di MySQL (`schema_versions`, `worksheets`, `sheet_columns`, `sheet_relationships`). Owner dapat mengubah peran tab, makna kolom dan tipe data, lalu menyetujui. Persetujuan memeriksa ulang hash struktur Sheet. Analisis dan persetujuan tidak menulis ke Google Sheet; izin tulis per kolom tetap nonaktif.
 - Progres **Status Bot** membaca persetujuan skema dari MySQL untuk spreadsheet aktif. Sesudah disetujui, langkah Review Struktur Data bertambah menjadi selesai (2/4 bila Sheets sudah terhubung). Label bot tetap Draft sampai integrasi agen dan Telegram benar-benar siap.
-- Di [AI Agent](http://localhost:3000/agents/default), owner memilih nama, gaya bahasa, pesan sapaan, aturan, dan kemampuan baca yang didukung skema approved. Next.js mengirim konfigurasi ke `/ai/v1/compile-agent`, lalu menyimpan versi hasil kompilasi dan tool binding di `agent_versions` dan `agent_tools`. Progres menjadi 3/4 setelah versi berstatus compiled tersimpan. Uji chat pada halaman ini memakai Gemini melalui ai-service dan membaca Google Sheet asli dengan `dry_run=true`; hanya tool baca yang dikirim. Tidak ada penulisan booking pada tahap ini.
+- Di [AI Agent](http://localhost:3000/agents/default), owner memilih nama, gaya bahasa, pesan sapaan, aturan, dan kemampuan baca yang didukung skema approved. Next.js mengirim konfigurasi ke `/ai/v1/compile-agent`, lalu menyimpan versi hasil kompilasi dan tool binding di `agent_versions` dan `agent_tools`. Progres menjadi 3/4 setelah versi berstatus compiled tersimpan. Buka [Simulasi Chat](http://localhost:3000/simulator) dan pilih **Google Sheet asli** untuk uji chat dengan Gemini melalui ai-service (`dry_run=true`, hanya tool baca). Pesan user dan AI pada mode ini disimpan terenkripsi di MySQL (`conversations`, `messages`) dan dimuat kembali saat halaman dibuka. **Percakapan Baru** menutup sesi aktif tanpa menghapus pesan lama; hingga 10 sesi lama dapat dibuka dari **Riwayat percakapan tersimpan**. Mode **Demo lokal** tetap memakai data contoh di browser. Tidak ada penulisan booking pada tahap ini.
 - Nomor proyek diambil dari awalan numerik GOOGLE_CLIENT_ID. Jika perlu, tentukan NEXT_PUBLIC_GOOGLE_PROJECT_NUMBER. Untuk konfigurasi Google Picker sesuai [panduan Google](https://developers.google.com/workspace/drive/picker/guides/overview), gunakan NEXT_PUBLIC_GOOGLE_PICKER_API_KEY. Batasi key browser ke Google Picker API dan origin HTTP/HTTPS BPAI. Client secret tetap di server. Bila browser menolak Picker tanpa key, buat browser key dari proyek yang sama dan restart Next.js.
 - MySQL menyimpan referensi koneksi dan file per workspace. Refresh token tersimpan terenkripsi dengan AES-256-GCM di direktori privat `.bpai-private` yang diabaikan Git. Mode development membuat kunci lokal otomatis. Untuk produksi, gunakan GOOGLE_TOKEN_ENCRYPTION_KEY berupa 32 byte acak dalam Base64 dan volume privat persisten yang tersedia pada semua instance Next.js. Jangan letakkan direktori tersebut di public atau membagikannya. Jika token hilang, lakukan Perbarui Izin.
 - **Putuskan Koneksi** menghapus token tersimpan BPAI dan menonaktifkan file yang dipilih. File asli tetap berada di Google. Untuk menghapus grant Google secara menyeluruh gunakan [izin akun Google](https://myaccount.google.com/connections). Penghapusan menyeluruh dapat memengaruhi koneksi lain dari aplikasi yang sama.
-- Uji pada spreadsheet dengan beberapa tab, termasuk tab kosong. Periksa hasil pratinjau dan muat ulang halaman, lalu coba login kembali. Coba batalkan Picker dan pastikan pilihan lama bertahan. Status Google aktif disimpan di server, sedangkan simulator menggunakan data lokal dan tidak menulis ke file operasional.
+- Uji pada spreadsheet dengan beberapa tab, termasuk tab kosong. Periksa hasil pratinjau dan muat ulang halaman, lalu coba login kembali. Coba batalkan Picker dan pastikan pilihan lama bertahan. Status Google aktif disimpan di server. Kedua mode Simulasi Chat tidak menulis ke file operasional.
+
+### Koneksi bot Telegram
+
+1. Buka [@BotFather](https://t.me/BotFather), kirim `/newbot`, isi nama dan username unik berakhiran `bot`, lalu salin token yang diberikan.
+2. Buka `/integrations/telegram`, tempel token, dan pilih **Verifikasi dan hubungkan**. Server memanggil Telegram `getMe`, lalu menampilkan identitas bot yang sebenarnya. Token disimpan terenkripsi di `.bpai-private`, terikat pada workspace, dan tidak dikirim kembali ke browser. Tidak perlu menambahkan token ke `.env`.
+3. Untuk menerima pesan, siapkan URL HTTPS publik (misalnya tunnel untuk demo), isi `APP_URL` dengan URL tersebut, daftarkan callback Google `APP_URL/api/auth/callback/google` di Google Cloud, lalu mulai ulang aplikasi dan login melalui URL publik. Di halaman Telegram pilih **Aktifkan penerimaan pesan**. BPAI memasang webhook dengan secret Telegram dan perintah `/start`, `/layanan`, `/harga`, `/tersedia`. Jika URL tunnel berubah, nonaktifkan lalu aktifkan kembali webhook dengan `APP_URL` baru.
+4. Uji lewat chat pribadi bot. Pertanyaan layanan, harga, dan ketersediaan diteruskan ke AI Agent yang membaca Sheet aktif. Pesan Telegram diproses tanpa menulis ke Sheet; `/booking` memberi tahu pelanggan bahwa pencatatan otomatis belum aktif. Gunakan **Nonaktifkan penerimaan pesan** untuk menghentikan webhook, atau **Putuskan koneksi** untuk menghapus token dari BPAI.
+
+Jalankan `npm.cmd run db:deploy` dan `npm.cmd run db:generate` setelah mengambil perubahan ini. Produksi memerlukan `GOOGLE_TOKEN_ENCRYPTION_KEY` 32 byte Base64 dan penyimpanan privat persisten untuk berkas token Telegram maupun Google.
 
 ### Alur pesan
 
@@ -50,7 +61,7 @@ Layanan juga menyediakan endpoint untuk analisis tabel, deteksi perubahan strukt
 
 ## Alur pemilik usaha
 
-1. **Masuk atau daftar** — /login dan /register menggunakan Google. Pengguna tanpa profil usaha diarahkan ke /onboarding/business, pemilik dengan profil aktif menuju /dashboard.
+1. **Masuk atau daftar** — Tombol di halaman utama membuka login Google. Pengguna tanpa profil usaha diarahkan ke /onboarding/business, pemilik dengan profil aktif menuju /dashboard. Logout kembali ke halaman utama.
 2. **Buat profil** — Di /onboarding/business, isi nama, kategori, satuan pemesanan dan zona waktu. Pilihan kategori mencakup rental PlayStation, lapangan atau ruang, barbershop atau salon, kamera atau alat, dan jasa lainnya. Kategori menentukan istilah tabel, awalan kode booking dan contoh yang ditampilkan.
 3. **Pilih sumber data** — Di /integrations/sheets, setujui akses akun pemilik lalu pilih satu spreadsheet dengan Google Picker. Aplikasi membaca nama tab dan header dari baris pertama.
 4. **Analisis dan tinjau kolom** — Di /schema/default analisis spreadsheet nyata, periksa dan koreksi pemetaan AI, lalu setujui draft skema.
@@ -76,7 +87,7 @@ Sistem mencari pelanggan berdasarkan nama tanpa membedakan huruf besar dan kecil
 
 Identitas Google, pemilik dan profil inti disimpan di MySQL. Data demo dan jam operasional disimpan terpisah untuk setiap workspace di browser. Perubahan demo disimpan di browser dan disinkronkan antartab pada alamat situs yang sama.
 
-Profil, konfigurasi, status integrasi, unit, pelanggan, transaksi, aktivitas, notifikasi dan daftar API key dapat bertahan setelah halaman dimuat ulang. Pesan dan trace simulator berada di halaman. Mereset percakapan berbeda dari mereset seluruh ruang kerja. Gunakan reset demo di pengaturan untuk kembali ke data awal. Browser lain atau port berbeda memiliki penyimpanan terpisah.
+Profil, konfigurasi, status integrasi, unit, pelanggan, transaksi, aktivitas, dan notifikasi dapat bertahan setelah halaman dimuat ulang. Riwayat uji baca Sheet asli tersimpan terenkripsi di MySQL; pesan dan trace demo lokal tetap berada di browser. Mereset percakapan berbeda dari mereset seluruh ruang kerja. Gunakan reset demo di pengaturan untuk kembali ke data awal. Browser lain atau port berbeda memiliki penyimpanan demo yang terpisah.
 
 ## Konfigurasi lingkungan
 
@@ -88,7 +99,7 @@ if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
 
 | Variabel | Nilai bawaan | Fungsi |
 | --- | --- | --- |
-| NEXT_PUBLIC_USE_MOCK | true | Nilai false mengaktifkan HTTP untuk API lain seperti pembuatan kunci. |
+| NEXT_PUBLIC_USE_MOCK | true | Nilai false mengaktifkan klien HTTP lama untuk API yang belum dihubungkan ke UI. |
 | NEXT_PUBLIC_API_URL | http://localhost:4000/api | Alamat dasar backend yang diakses browser. Sesuaikan jika backend tersedia. |
 
 Mulai ulang server setelah mengubah .env.local. Nilai NEXT_PUBLIC terlihat di browser. Gunakan data uji dan simpan token rahasia di backend.
@@ -97,9 +108,9 @@ Simulator selalu memanggil /api/chat. AI_SERVICE_URL bawaan http://127.0.0.1:800
 
 ## API lain
 
-Alamat port 4000 mengacu pada API perantara yang belum tersedia di branch ini. Kontrak dan autentikasi FastAPI di port 8001 berbeda. Simpan INTERNAL_SERVICE_KEY di sisi server. Selain simulator, pembuatan kunci di /settings/api-keys yang memakai klien src/lib/api.ts. Dalam mode demo, generateApiKey membuat string acak lokal. Dalam mode HTTP, halaman mengirim POST /settings/api-keys dengan name dan scope serta mengharapkan record dan plainKey. Pencabutan kunci masih mengubah status lokal. Pengaturan ini terpisah dari /api/chat.
+Alamat port 4000 mengacu pada API perantara lama yang belum tersedia di branch ini. Kontrak dan autentikasi FastAPI di port 8001 berbeda. Simpan INTERNAL_SERVICE_KEY di sisi server. Halaman pengelolaan API Key telah dihapus dari UI.
 
-Fungsi lain yang sudah didefinisikan di klien untuk pengembangan backend berikutnya meliputi GET /workspace/overview, GET /sheets/schema, POST /sheets/schema/approve, PUT /agents/{id}, GET /settings/api-keys dan POST /integrations/telegram/publish. Semua jalur relatif terhadap NEXT_PUBLIC_API_URL.
+Fungsi lain yang sudah didefinisikan di klien lama untuk pengembangan backend berikutnya meliputi GET /workspace/overview, GET /sheets/schema, POST /sheets/schema/approve, dan PUT /agents/{id}. Semua jalur relatif terhadap NEXT_PUBLIC_API_URL.
 
 ## Panduan kode
 

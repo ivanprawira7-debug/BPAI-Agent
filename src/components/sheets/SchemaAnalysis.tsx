@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { SheetPreview } from "./SheetPreview";
 
 type Column = { id: string; name: string; index: number; field: string; type: string;
   confidence: number; needsReview: boolean; formula: boolean; primaryKey: boolean;
@@ -80,7 +79,6 @@ export function SchemaAnalysis({ file }: { file: { id: string; title: string } }
     </div>
     {error && <p role="alert" className="rounded-xl bg-[#FFF1F0] p-4 text-sm text-[#B42318]">{error}</p>}
     {!state && !error && <p role="status">Memuat hasil analisis…</p>}
-    <SheetPreview fileId={file.id} />
     <Card>
       <CardHeader><CardTitle>Analisis struktur dengan AI</CardTitle></CardHeader>
       <CardContent>

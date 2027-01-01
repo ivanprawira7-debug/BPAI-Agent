@@ -51,7 +51,6 @@ export default function DashboardPage() {
     totalUnitsCount,
     activeBookingsCount,
     totalCustomersCount,
-    publishBot,
   } = useWorkspace();
 
   let banner: BannerConfig;
@@ -95,24 +94,24 @@ export default function DashboardPage() {
       eyebrow: "Langkah 4 dari 4",
       heading: "Langkah Terakhir: Hubungkan Telegram Bot",
       description:
-        "Masukkan token dari BotFather untuk menghubungkan akun Telegram usaha Anda dengan alur booking otomatis.",
+        "Hubungkan token dari BotFather untuk menyiapkan balasan layanan, harga, dan ketersediaan.",
       ctaLabel: "Hubungkan Telegram",
       ctaHref: "/integrations/telegram",
     };
   } else if (!isBotPublished) {
     banner = {
-      eyebrow: "4 dari 4 langkah siap",
-      heading: "Semua Langkah Selesai: Siap Publikasi",
+      eyebrow: "Langkah 4 dari 4",
+      heading: "Aktifkan Penerimaan Pesan Telegram",
       description:
-        "Google Sheets, skema relasi, AI Agent, dan Telegram Bot sudah terhubung. Publikasikan bot agar mulai melayani pelanggan.",
-      ctaLabel: "Publikasikan Bot",
-      onCtaClick: publishBot,
+        "Token bot sudah terverifikasi. Pasang webhook HTTPS agar bot mulai membalas pesan pelanggan.",
+      ctaLabel: "Aktifkan Bot",
+      ctaHref: "/integrations/telegram",
     };
   } else {
     banner = {
       eyebrow: "Operasional Aktif",
       heading: `Bot ${businessProfile.name} Aktif`,
-      description: `Bot ${businessProfile.telegramBotUsername} terhubung ke ${businessProfile.spreadsheetTitle} dan siap mencatat transaksi booking otomatis.`,
+      description: `Bot Telegram aktif membalas pertanyaan layanan, harga, dan ketersediaan dari ${businessProfile.spreadsheetTitle}. Booking otomatis belum aktif.`,
       ctaLabel: "Buka Simulasi Chat",
       ctaHref: "/simulator",
     };
@@ -144,29 +143,21 @@ export default function DashboardPage() {
       step: 4,
       title: "Hubungkan Telegram Bot",
       href: "/integrations/telegram",
-      done: isTelegramConnected,
+      done: isBotPublished,
       active:
         isSheetsConnected &&
         isSchemaApproved &&
         isAgentConfigured &&
-        !isTelegramConnected,
+        !isBotPublished,
     },
   ];
 
   const recentBookings = bookings.slice(0, 4);
   const recentLogs = activityLogs.slice(0, 4);
 
-  const botStatusLabel = isBotPublished
-    ? "Aktif"
-    : completedStepsCount === 4
-    ? "Siap Publikasi"
-    : "Draft";
+  const botStatusLabel = isBotPublished ? "Aktif" : isTelegramConnected ? "Perlu Aktivasi" : "Draft";
 
-  const botStatusVariant = isBotPublished
-    ? "success"
-    : completedStepsCount === 4
-    ? "info"
-    : "warning";
+  const botStatusVariant = isBotPublished ? "success" : isTelegramConnected ? "info" : "warning";
 
   return (
     <DashboardShell title="Dashboard">
@@ -652,7 +643,7 @@ export default function DashboardPage() {
                             )}
                           </span>
                           <span className="truncate font-medium">
-                            {item.step}. {item.title}
+                            {item.title}
                           </span>
                         </span>
 

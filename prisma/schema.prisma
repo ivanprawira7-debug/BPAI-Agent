@@ -117,6 +117,7 @@ model Workspace {
   agentEvaluations               AgentEvaluation[]   @relation("AgentEvaluationWorkspace")
   botRequests                    BotRequest[]        @relation("BotRequestWorkspace")
   telegramBots                   TelegramBot[]       @relation("TelegramBotWorkspace")
+  telegramConnection             TelegramConnection?
   botDeploymentsByWorkspace      BotDeployment[]     @relation("BotDeploymentWorkspace")
   botDeploymentsByPublishedBy    BotDeployment[]     @relation("BotDeploymentPublishedBy")
   telegramUpdates                TelegramUpdate[]    @relation("TelegramUpdateWorkspace")
@@ -135,6 +136,40 @@ model Workspace {
   @@unique([id, ownerUserId], map: "id")
   @@index([ownerUserId], map: "owner_user_id")
   @@map("workspaces")
+}
+
+/// Koneksi bot milik owner melalui token BotFather; terpisah dari alur managed bot.
+model TelegramConnection {
+  id            BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId   BigInt    @unique @map("workspace_id") @db.UnsignedBigInt
+  telegramBotId BigInt    @unique @map("telegram_bot_id") @db.UnsignedBigInt
+  username      String    @db.VarChar(32)
+  displayName   String    @map("display_name") @db.VarChar(64)
+  tokenRef      String    @map("token_ref") @db.VarChar(255)
+  webhookUrl    String?   @map("webhook_url") @db.VarChar(500)
+  webhookSetAt  DateTime? @map("webhook_set_at") @db.DateTime(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  updates   TelegramConnectionUpdate[]
+
+  @@map("telegram_connections")
+}
+
+/// Menolak update Telegram yang dikirim ulang agar tidak memanggil AI dua kali.
+model TelegramConnectionUpdate {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  connectionId BigInt   @map("connection_id") @db.UnsignedBigInt
+  updateId     BigInt   @map("update_id")
+  status       String   @db.VarChar(16)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  connection TelegramConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, updateId])
+  @@map("telegram_connection_updates")
 }
 
 /// Akun Telegram pemilik yang sudah diverifikasi lewat bot pengelola

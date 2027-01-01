@@ -5,17 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowCounterClockwise,
   Bell,
   CaretDown,
   SignOut,
   ChatCircleDots,
   CheckCircle,
-  Database,
   FileXls,
   GearSix,
   Info,
-  Key,
   List,
   PaperPlaneTilt,
   SlidersHorizontal,
@@ -25,8 +22,8 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useWorkspace } from "@/context/WorkspaceContext";
+import { LogoutConfirmation } from "@/components/auth/LogoutConfirmation";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 
 interface NavItem {
@@ -81,12 +78,6 @@ const INTEGRASI_NAV: NavItem[] = [
     matchPrefix: "/integrations/telegram",
     icon: PaperPlaneTilt,
   },
-  {
-    label: "API Keys",
-    href: "/settings/api-keys",
-    matchPrefix: "/settings/api-keys",
-    icon: Key,
-  },
 ];
 
 const ROUTE_TITLES: Array<{ match: string; title: string }> = [
@@ -96,7 +87,6 @@ const ROUTE_TITLES: Array<{ match: string; title: string }> = [
   { match: "/simulator", title: "Simulasi Chat" },
   { match: "/integrations/sheets", title: "Google Sheets" },
   { match: "/integrations/telegram", title: "Telegram Bot" },
-  { match: "/settings/api-keys", title: "API Keys" },
   { match: "/settings", title: "Pengaturan" },
 ];
 
@@ -123,9 +113,8 @@ interface SidebarBodyProps {
 function SidebarBody({ pathname, onNavigate }: SidebarBodyProps) {
   const {
     completedStepsCount,
-    isReadyToPublish,
+    isTelegramConnected,
     isBotPublished,
-    publishBot,
   } = useWorkspace();
 
   const progressPercent = Math.round((completedStepsCount / 4) * 100);
@@ -258,7 +247,7 @@ function SidebarBody({ pathname, onNavigate }: SidebarBodyProps) {
           <span>Pengaturan</span>
         </Link>
 
-        <section
+        {completedStepsCount < 4 && <section
           aria-label="Status Bot"
           className="rounded-[14px] border border-[#E5E5EA] bg-[#FFFFFF] p-3.5"
         >
@@ -290,9 +279,9 @@ function SidebarBody({ pathname, onNavigate }: SidebarBodyProps) {
 
           <p className="mt-2 text-xs leading-relaxed text-[#6E6E73]">
             {isBotPublished
-              ? "Bot aktif menerima booking pelanggan melalui Telegram."
-              : isReadyToPublish
-              ? "Semua 4 langkah selesai. Bot siap dipublikasikan."
+              ? "Bot aktif membalas pertanyaan pelanggan melalui Telegram."
+              : isTelegramConnected
+              ? "Token terhubung. Aktifkan penerimaan pesan di halaman Telegram."
               : "Lengkapi 4 langkah konfigurasi untuk mengaktifkan bot."}
           </p>
 
@@ -305,18 +294,13 @@ function SidebarBody({ pathname, onNavigate }: SidebarBodyProps) {
                 Bot Aktif
               </Badge>
             ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                fullWidth
-                disabled={!isReadyToPublish}
-                onClick={publishBot}
-              >
-                Publikasikan Bot
-              </Button>
+              <Link href="/integrations/telegram"
+                className="flex min-h-[36px] w-full items-center justify-center rounded-lg bg-[#0066D6] px-3 text-xs font-semibold text-white">
+                {isTelegramConnected ? "Kelola Telegram" : "Hubungkan Telegram"}
+              </Link>
             )}
           </div>
-        </section>
+        </section>}
       </div>
     </div>
   );
@@ -335,14 +319,12 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
     notifications,
     unreadNotificationsCount,
     markAllNotificationsRead,
-    loadConnectedDemo,
-    sheetsSource,
-    resetDemo,
   } = useWorkspace();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const notifContainerRef = useRef<HTMLDivElement>(null);
   const workspaceContainerRef = useRef<HTMLDivElement>(null);
 
@@ -603,7 +585,7 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
               {workspaceMenuOpen && (
                 <div
                   role="menu"
-                  aria-label="Opsi workspace dan demo"
+                  aria-label="Opsi workspace"
                   className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-32px)] rounded-[14px] border border-[#E5E5EA] bg-[#FFFFFF] p-2 shadow-sm"
                 >
                   <div className="border-b border-[#E5E5EA] px-2.5 py-2">
@@ -625,47 +607,13 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                       <GearSix size={18} weight="regular" aria-hidden="true" className="text-[#6E6E73]" />
                       <span>Pengaturan Workspace</span>
                     </Link>
-                    <form action="/api/auth/logout" method="post">
-                      <button type="submit" role="menuitem"
+                    <button type="button" role="menuitem"
+                      onClick={() => { setWorkspaceMenuOpen(false); setLogoutOpen(true); }}
                         className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium text-[#B42318] hover:bg-[#FFF1F0]">
                         <SignOut size={18} aria-hidden="true" /> Keluar
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="my-1.5 border-t border-[#E5E5EA]" />
-
-                  <div className="flex flex-col gap-1">
-                    <p className="px-2.5 pt-1 text-[11px] font-semibold tracking-wider text-[#6E6E73] uppercase">
-                      Kontrol Demo
-                    </p>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={sheetsSource.connected}
-                      title={sheetsSource.connected ? "Putuskan koneksi Google sebelum menggunakan data demo." : undefined}
-                      onClick={() => {
-                        loadConnectedDemo();
-                        setWorkspaceMenuOpen(false);
-                      }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-sm font-medium text-[#0066D6] hover:bg-[#E8F2FF] transition-colors"
-                    >
-                      <Database size={18} weight="regular" aria-hidden="true" className="shrink-0 text-[#007AFF]" />
-                      <span>{sheetsSource.connected ? "Google aktif · demo nonaktif" : "Isi Data Demo Terhubung"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        resetDemo();
-                        setWorkspaceMenuOpen(false);
-                      }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-sm font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
-                    >
-                      <ArrowCounterClockwise size={18} weight="regular" aria-hidden="true" className="shrink-0 text-[#6E6E73]" />
-                      <span>Reset ke Kondisi Awal (0/4)</span>
                     </button>
                   </div>
+
                 </div>
               )}
             </div>
@@ -674,6 +622,7 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
 
         <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>
       </div>
+      <LogoutConfirmation open={logoutOpen} onClose={() => setLogoutOpen(false)} />
     </div>
   );
 }

@@ -52,9 +52,15 @@ export async function savedSource(owner: Owner): Promise<SheetsSource> {
     where: { workspaceId: owner.workspaceId, schemaVersionId: version.id, status: "compiled" },
     select: { id: true },
   }) : null;
+  const telegram = await db().telegramConnection.findUnique({
+    where: { workspaceId: owner.workspaceId }, select: { webhookUrl: true, telegramBotId: true },
+  });
   return { email: owner.email, connected: !!connection,
     file: file ? { id: file.spreadsheetId, title: file.title } : null,
-    schemaApproved: version?.status === "approved", agentConfigured: !!agentVersion };
+    schemaApproved: version?.status === "approved", agentConfigured: !!agentVersion,
+    telegramConnected: !!telegram,
+    telegramActive: !!telegram && telegram.webhookUrl ===
+      `${origin}/api/telegram/webhook/${telegram.telegramBotId}` };
 }
 
 export async function connect(owner: Owner, scopes: string[], refreshToken?: string | null) {

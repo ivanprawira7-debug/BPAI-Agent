@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { CheckCircle, SignOut, Table } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
+import { LogoutConfirmation } from "@/components/auth/LogoutConfirmation";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { saveWorkspace } from "@/lib/workspace-profile";
 import { getCategoryPreset, type BookingUnitType } from "@/lib/category-presets";
@@ -29,6 +30,7 @@ const TIMEZONE_OPTIONS = [
 ];
 
 export default function BusinessOnboardingPage() {
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -111,14 +113,12 @@ export default function BusinessOnboardingPage() {
           </li>
         </ol>
 
-        <form action="/api/auth/logout" method="post">
-          <button type="submit"
+        <button type="button" onClick={() => setLogoutOpen(true)}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-sm font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
           >
             <SignOut size={16} weight="regular" aria-hidden="true" />
             <span>Keluar</span>
-          </button>
-        </form>
+        </button>
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
@@ -254,6 +254,7 @@ export default function BusinessOnboardingPage() {
           </form>
         </section>
       </main>
+      <LogoutConfirmation open={logoutOpen} onClose={() => setLogoutOpen(false)} />
     </div>
   );
 }

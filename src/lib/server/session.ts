@@ -34,7 +34,7 @@ export async function currentOwner() {
 
 export async function requireOwner() {
   const owner = await currentOwner();
-  if (!owner) redirect("/login");
+  if (!owner) redirect("/");
   return owner;
 }
 

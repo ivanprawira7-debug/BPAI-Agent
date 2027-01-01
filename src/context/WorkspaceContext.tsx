@@ -331,12 +331,13 @@ export function WorkspaceProvider({ children, profile, sheetsSource }: {
     getServerSnapshot
   );
   const state = useMemo(() => {
-    if (!sheetsSource.connected) return demo;
+    if (!sheetsSource.connected && demo.explicitDemo) return demo;
     return {
       ...demo,
-      isGoogleConnected: true, isSheetsConnected: !!sheetsSource.file,
+      isGoogleConnected: sheetsSource.connected, isSheetsConnected: !!sheetsSource.file,
       isSchemaApproved: sheetsSource.schemaApproved, isAgentConfigured: sheetsSource.agentConfigured,
-      isTelegramConnected: false, isBotPublished: false,
+      isTelegramConnected: sheetsSource.telegramConnected,
+      isBotPublished: sheetsSource.telegramActive,
       businessProfile: {
         ...demo.businessProfile,
         spreadsheetTitle: sheetsSource.file?.title ?? "",
@@ -365,16 +366,16 @@ export function WorkspaceProvider({ children, profile, sheetsSource }: {
     if (state.isSheetsConnected) count += 1;
     if (state.isSchemaApproved) count += 1;
     if (state.isAgentConfigured) count += 1;
-    if (state.isTelegramConnected) count += 1;
+    if (state.isBotPublished) count += 1;
     return count;
   }, [
     state.isSheetsConnected,
     state.isSchemaApproved,
     state.isAgentConfigured,
-    state.isTelegramConnected,
+    state.isBotPublished,
   ]);
 
-  const isReadyToPublish = completedStepsCount === 4;
+  const isReadyToPublish = completedStepsCount === 3 && state.isTelegramConnected && !state.isBotPublished;
 
   const unreadNotificationsCount = useMemo(
     () => state.notifications.filter((item) => !item.read).length,

@@ -1,22 +1,19 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   CheckCircle,
   FileXls,
-  Key,
   PaperPlaneTilt,
-  WarningCircle,
 } from "@phosphor-icons/react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
+import { LogoutConfirmation } from "@/components/auth/LogoutConfirmation";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { saveWorkspace } from "@/lib/workspace-profile";
-import { requestSheets, sheetsMessage } from "@/lib/sheets-client";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getCategoryPreset, type BookingUnitType } from "@/lib/category-presets";
 
@@ -51,18 +48,13 @@ function computeInitials(name: string): string {
 }
 
 export default function SettingsPage() {
-  const router = useRouter();
   const {
     businessProfile,
-    isSheetsConnected,
     sheetsSource,
     isTelegramConnected,
     isBotPublished,
-    apiKeys,
     updateBusinessProfile,
     applyCategoryPreset,
-    disconnectIntegrations,
-    resetDemo,
   } = useWorkspace();
 
   const [name, setName] = useState(businessProfile.name);
@@ -77,22 +69,21 @@ export default function SettingsPage() {
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const [disconnectModalOpen, setDisconnectModalOpen] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
 
-  const activeApiKeysCount = apiKeys.filter((k) => k.status === "active").length;
   const previewInitials = computeInitials(name);
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setDisconnectModalOpen(false);
-        setDeleteModalOpen(false);
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  const isCustomCategory = category === "Usaha Jasa Lainnya";
+  const hasProfileChanges =
+    name.trim() !== businessProfile.name ||
+    category !== businessProfile.category ||
+    (isCustomCategory && (
+      customBusinessType.trim() !== (businessProfile.customBusinessType ?? "") ||
+      bookingUnit !== (businessProfile.bookingUnit ?? "sesi")
+    )) ||
+    openTime !== (businessProfile.openTime ?? "09:00") ||
+    closeTime !== (businessProfile.closeTime ?? "23:00") ||
+    timezone !== (businessProfile.timezone ?? "WIB (UTC+7)") ||
+    description.trim() !== (businessProfile.description ?? "");
 
   function showNotice(text: string) {
     setSavedNotice(text);
@@ -153,6 +144,9 @@ export default function SettingsPage() {
       operatingHours: `${openTime} - ${closeTime} ${shortZone}`,
       description: description.trim(),
     });
+    setName(name.trim());
+    setDescription(description.trim());
+    if (isCustom) setCustomBusinessType(customBusinessType.trim());
 
     showNotice(
       categoryChanged
@@ -173,28 +167,6 @@ export default function SettingsPage() {
     setNameError(undefined);
   }
 
-
-  async function handleConfirmDisconnect() {
-    if (sheetsSource.connected) {
-      try {
-        await requestSheets("DELETE");
-      } catch (error) {
-        setDisconnectModalOpen(false);
-        showNotice(sheetsMessage(error));
-        return;
-      }
-    }
-    disconnectIntegrations();
-    setDisconnectModalOpen(false);
-    showNotice("Koneksi lokal Google Sheets dan simulasi Telegram telah diputuskan.");
-    router.refresh();
-  }
-
-  function handleConfirmDeleteWorkspace() {
-    resetDemo();
-    setDeleteModalOpen(false);
-    router.push("/dashboard");
-  }
 
   return (
     <DashboardShell title="Pengaturan">
@@ -280,11 +252,12 @@ export default function SettingsPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-3">
                     <Input
                       id="settings-open-time"
                       label="Jam Buka"
                       type="time"
+                      className="min-w-0 max-w-full"
                       value={openTime}
                       onChange={(e) => setOpenTime(e.target.value)}
                       required
@@ -293,6 +266,7 @@ export default function SettingsPage() {
                       id="settings-close-time"
                       label="Jam Tutup"
                       type="time"
+                      className="min-w-0 max-w-full"
                       value={closeTime}
                       onChange={(e) => setCloseTime(e.target.value)}
                       required
@@ -300,6 +274,7 @@ export default function SettingsPage() {
                     <Select
                       id="settings-timezone"
                       label="Zona Waktu"
+                      className="min-w-0 max-w-full"
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
                       options={TIMEZONE_OPTIONS}
@@ -315,7 +290,7 @@ export default function SettingsPage() {
                     onChange={(e) => setDescription(e.target.value)}
                   />
 
-                  <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E5E5EA] pt-4">
+                  {(hasProfileChanges || saving) && <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E5E5EA] pt-4">
                     <Button
                       type="button"
                       variant="secondary"
@@ -326,12 +301,72 @@ export default function SettingsPage() {
                     <Button type="submit" variant="primary" loading={saving}>
                       Simpan Perubahan
                     </Button>
-                  </div>
+                  </div>}
                 </form>
               </CardContent>
             </Card>
 
-            {/* Kiri Bawah: Akun Pengelola */}
+          </div>
+
+          {/* Kolom Kanan */}
+          <div className="flex flex-col gap-5">
+            {/* Kanan Atas: Ringkasan Integrasi */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Ringkasan Integrasi</CardTitle>
+                <CardDescription>
+                  Akses cepat ke seluruh koneksi aktif workspace.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col divide-y divide-[#E5E5EA]">
+                <div className="flex items-center justify-between gap-3 pb-3.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FileXls size={20} weight="regular" aria-hidden="true" className="shrink-0 text-[#007AFF]" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
+                        Google Sheets
+                      </p>
+                      <p className="text-xs text-[#6E6E73]">
+                        {sheetsSource.file?.title ?? (sheetsSource.connected ? "Akun terhubung, pilih file" : "Belum terhubung")}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/integrations/sheets"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                  >
+                    Kelola
+                  </Link>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 py-3.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <PaperPlaneTilt size={20} weight="regular" aria-hidden="true" className="shrink-0 text-[#007AFF]" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
+                        Telegram Bot
+                      </p>
+                      <p className="text-xs text-[#6E6E73]">
+                        {isBotPublished
+                          ? "Bot Aktif"
+                          : isTelegramConnected
+                          ? "Token Terverifikasi"
+                          : "Belum terhubung"}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/integrations/telegram"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                  >
+                    Kelola
+                  </Link>
+                </div>
+
+              </CardContent>
+            </Card>
+
+            {/* Kanan Bawah: Akun Pengelola */}
             <Card>
               <CardHeader>
                 <CardTitle>Akun Pengelola</CardTitle>
@@ -372,138 +407,7 @@ export default function SettingsPage() {
                     <p className="text-sm font-medium text-[#1D1D1F]">Akun Google</p>
                     <p className="text-xs text-[#6E6E73]">Kelola keamanan akun melalui Google.</p>
                   </div>
-                  <form action="/api/auth/logout" method="post">
-                    <Button type="submit" variant="secondary">Keluar</Button>
-                  </form>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Kolom Kanan */}
-          <div className="flex flex-col gap-5">
-            {/* Kanan Atas: Ringkasan Integrasi */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Ringkasan Integrasi</CardTitle>
-                <CardDescription>
-                  Akses cepat ke seluruh koneksi aktif workspace.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col divide-y divide-[#E5E5EA]">
-                <div className="flex items-center justify-between gap-3 pb-3.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <FileXls size={20} weight="regular" aria-hidden="true" className="shrink-0 text-[#007AFF]" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
-                        Google Sheets
-                      </p>
-                      <p className="text-xs text-[#6E6E73]">
-                        {sheetsSource.file?.title ?? (sheetsSource.connected ? "Akun terhubung, pilih file" : isSheetsConnected ? "Demo" : "Belum terhubung")}
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    href="/integrations/sheets"
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
-                  >
-                    Kelola
-                  </Link>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 py-3.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <PaperPlaneTilt size={20} weight="regular" aria-hidden="true" className="shrink-0 text-[#007AFF]" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
-                        Telegram Bot
-                      </p>
-                      <p className="text-xs text-[#6E6E73]">
-                        {isBotPublished
-                          ? "Bot Aktif"
-                          : isTelegramConnected
-                          ? "Token Terverifikasi"
-                          : "Belum terhubung"}
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    href="/integrations/telegram"
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
-                  >
-                    Kelola
-                  </Link>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 pt-3.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Key size={20} weight="regular" aria-hidden="true" className="shrink-0 text-[#007AFF]" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
-                        API Keys
-                      </p>
-                      <p className="text-xs text-[#6E6E73]">
-                        {activeApiKeysCount} kunci aktif
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    href="/settings/api-keys"
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
-                  >
-                    Kelola
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Kanan Bawah: Zona Berbahaya */}
-            <Card className="border-[#C81E1E]/35">
-              <CardHeader>
-                <div className="flex items-center gap-2 text-[#C81E1E]">
-                  <WarningCircle size={18} weight="fill" aria-hidden="true" />
-                  <CardTitle className="text-[#C81E1E]">Zona Berbahaya</CardTitle>
-                </div>
-                <CardDescription>
-                  Tindakan di bawah ini memengaruhi status aktif bot Telegram Anda.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm font-semibold text-[#1D1D1F]">
-                    Putuskan Koneksi
-                  </p>
-                  <p className="text-xs leading-relaxed text-[#6E6E73]">
-                    Menghapus akses Sheets yang disimpan aplikasi dan menghentikan simulasi Telegram. File Google Anda tetap tersimpan.
-                  </p>
-                  <div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setDisconnectModalOpen(true)}
-                      className="border-[#C81E1E]/50 text-[#C81E1E] hover:bg-[#FCECEC]"
-                    >
-                      Putuskan Koneksi
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="border-t border-[#E5E5EA] pt-4 flex flex-col gap-2">
-                  <p className="text-sm font-semibold text-[#1D1D1F]">
-                    Reset Data Demo
-                  </p>
-                  <p className="text-xs leading-relaxed text-[#6E6E73]">
-                    Mengembalikan data demo di browser ini ke kondisi awal. Profil bisnis dan koneksi Sheets tetap tersimpan.
-                  </p>
-                  <div>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      onClick={() => setDeleteModalOpen(true)}
-                    >
-                      Reset Data Demo
-                    </Button>
-                  </div>
+                  <Button type="button" variant="secondary" onClick={() => setLogoutOpen(true)}>Keluar</Button>
                 </div>
               </CardContent>
             </Card>
@@ -511,77 +415,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {disconnectModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-disconnect-title"
-          onClick={() => setDisconnectModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="modal-disconnect-title" className="text-lg font-bold text-[#1D1D1F]">
-              Putuskan Koneksi Integrasi?
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
-              BPAI akan menghapus token Sheets yang tersimpan dan menghentikan simulasi Telegram. File asli dan login Google tetap tersedia. Izin aplikasi dapat dicabut di pengaturan akun Google.
-            </p>
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setDisconnectModalOpen(false)}
-              >
-                Batal
-              </Button>
-              <Button type="button" variant="danger" onClick={handleConfirmDisconnect}>
-                Ya, Putuskan Koneksi
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Konfirmasi Reset Data Demo */}
-      {deleteModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-delete-title"
-          onClick={() => setDeleteModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="modal-delete-title" className="text-lg font-bold text-[#1D1D1F]">
-              Reset Data Demo?
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
-              Data simulasi di browser ini akan kembali ke kondisi awal. Koneksi Sheets tetap tersimpan. Akun Google dan profil bisnis Anda tetap tersimpan.{" "}
-              <strong className="font-semibold text-[#1D1D1F]">
-                File Google Sheets asli di Google Drive Anda tidak ikut terhapus.
-              </strong>
-            </p>
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setDeleteModalOpen(false)}
-              >
-                Batal
-              </Button>
-              <Button type="button" variant="danger" onClick={handleConfirmDeleteWorkspace}>
-                Ya, Reset Data Demo
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <LogoutConfirmation open={logoutOpen} onClose={() => setLogoutOpen(false)} />
     </DashboardShell>
   );
 }

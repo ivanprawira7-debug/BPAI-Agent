@@ -17,7 +17,7 @@ import { requestSheets, sheetsMessage } from "@/lib/sheets-client";
 function SheetsPanel() {
   const router = useRouter();
   const query = useSearchParams();
-  const { sheetsSource, activePreset, disconnectIntegrations } = useWorkspace();
+  const { sheetsSource, disconnectIntegrations } = useWorkspace();
   const { email, connected, file } = sheetsSource;
   const [selected, setSelected] = useState<SpreadsheetPreview>();
   const [busy, setBusy] = useState<"picker" | "read" | "unlink" | null>(null);
@@ -145,8 +145,7 @@ function SheetsPanel() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card className="flex flex-col justify-between border-[#94BEED]">
+      <Card className="flex flex-col justify-between border-[#94BEED]">
           <CardHeader>
             <div className="flex items-center gap-2">
               <FileXls size={22} weight="duotone" className="text-[#1B7A32]" />
@@ -167,24 +166,7 @@ function SheetsPanel() {
             </Button>
             {!connected && <p className="mt-3 text-xs text-[#6E6E73]">Hubungkan akun Google terlebih dahulu.</p>}
           </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Contoh struktur usaha</CardTitle>
-            <CardDescription>{activePreset.templateTitle}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {[activePreset.resourceSheetName, activePreset.customerSheetName, activePreset.bookingSheetName].map(name => (
-                <span className="rounded-lg border border-[#E5E5EA] bg-[#F5F5F7] px-2 py-1 font-mono text-xs" key={name}>{name}</span>
-              ))}
-            </div>
-            <p className="mt-4 text-xs leading-relaxed text-[#6E6E73]">
-              Nama tab Anda boleh berbeda. Letakkan judul kolom di baris pertama setiap tab.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      </Card>
       {current && <>
         <SheetPreview key={current.id} fileId={current.id} initial={selected} />
         <div className="flex flex-wrap items-center justify-between gap-4">

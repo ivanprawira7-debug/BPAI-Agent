@@ -1,21 +1,21 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowCounterClockwise,
   ArrowsClockwise,
   CaretDown,
+  ChatCircleDots,
   CheckCircle,
   PaperPlaneTilt,
-  Table,
 } from "@phosphor-icons/react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useWorkspace } from "@/context/WorkspaceContext";
-import { type SheetDefinition } from "@/lib/mock-data";
-import { sendSimulatorPrompt } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 interface TraceEntry {
@@ -34,15 +34,26 @@ interface SimChatMessage {
   traceLabel?: string;
 }
 
-const INITIAL_MESSAGES: SimChatMessage[] = [
-  {
-    id: "sim_welcome",
-    role: "assistant",
-    content:
-      "Halo! Selamat datang di Rental PS Nusantara. Silakan pilih skenario cepat di atas atau ketik pesan untuk menguji alur cek unit, booking, dan pembatalan dengan data demo.",
-    timestamp: "Sekarang",
-  },
-];
+const REAL_WELCOME: SimChatMessage[] = [{
+  id: "real_welcome", role: "assistant", timestamp: "Sekarang",
+  content: "Halo! Tanyakan layanan, harga, atau ketersediaan. Jawaban dibaca dari Google Sheet asli tanpa mengubah datanya.",
+}];
+const realErrors: Record<string, string> = {
+  agent_required: "Konfigurasi AI Agent belum tersimpan.",
+  agent_invalid: "Pesan kosong atau terlalu panjang. Maksimal 1000 karakter.",
+  reconnect: "Izin Google Sheets berakhir. Hubungkan ulang akun Google.",
+  gemini_quota: "Kuota Gemini tercapai. Coba lagi nanti.",
+  gemini_request: "Gemini menolak permintaan. Periksa model dan pemetaan kolom.",
+  ai_unavailable: "AI Service tidak merespons. Periksa terminal Python.",
+  test_failed: "Pembacaan Google Sheet gagal. Periksa pemetaan kolom dan log AI Service.",
+};
+
+function storedMessage(message: { id: string; role: "user" | "assistant"; content: string; timestamp: string }): SimChatMessage {
+  const date = new Date(message.timestamp);
+  return { ...message, timestamp: Number.isNaN(date.getTime()) ? "Sekarang" : date.toLocaleTimeString("id-ID", {
+    timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).replace(".", ":") + " WIB" };
+}
 
 function nowWib(): string {
   const t = new Date().toLocaleTimeString("id-ID", {
@@ -55,93 +66,70 @@ function nowWib(): string {
 
 export default function SimulatorPage() {
   const {
-    agentConfig,
-    activePreset,
     businessProfile,
-    units,
-    bookings,
-    sheets,
-    addSimulatedBooking,
-    cancelBooking,
-    appendActivityLog,
+    sheetsSource,
   } = useWorkspace();
 
+  const [realMessages, setRealMessages] = useState<SimChatMessage[]>([]);
+  const [archives, setArchives] = useState<{ id: string; lastMessageAt: string }[]>([]);
+  const [viewingArchive, setViewingArchive] = useState<string | null>(null);
+  const [realHistoryLoading, setRealHistoryLoading] = useState(true);
+  const [realError, setRealError] = useState("");
+
   const [mobileTab, setMobileTab] = useState<"chat" | "inspector">("chat");
-  const [messages, setMessages] = useState<SimChatMessage[]>(INITIAL_MESSAGES);
   const [traces, setTraces] = useState<TraceEntry[]>([]);
   const [expandedTraceId, setExpandedTraceId] = useState<string | null>(null);
-  const [activeSheetTab, setActiveSheetTab] = useState<SheetDefinition["name"]>(activePreset.bookingSheetName);
-  const [highlightedBookingIds, setHighlightedBookingIds] = useState<string[]>([]);
   const [inputText, setInputText] = useState("");
-  const idCounterRef = useRef(1);
 
-  const enabledToolsCount = agentConfig.tools.filter((t) => t.enabled).length;
+  const displayedMessages = realMessages.length ? realMessages : REAL_WELCOME;
+
+  React.useEffect(() => {
+    if (!sheetsSource.file) return;
+    let live = true;
+    fetch("/api/simulator/real", { cache: "no-store" }).then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "failed");
+      if (live) {
+        setRealMessages((data.messages || []).map(storedMessage));
+        setArchives(data.archives || []);
+      }
+    }).catch(() => { if (live) setRealError("Riwayat chat belum dapat dimuat dari database."); })
+      .finally(() => { if (live) setRealHistoryLoading(false); });
+    return () => { live = false; };
+  }, [sheetsSource.file]);
 
   const bottom = useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const panel = bottom.current?.parentElement;
     if (panel) panel.scrollTop = panel.scrollHeight;
-  }, [messages]);
+  }, [displayedMessages]);
   const [busy, setBusy] = useState(false);
 
   async function processUserPrompt(promptText: string) {
     const trimmed = promptText.trim();
-    if (busy || !trimmed) return;
+    if (busy || realHistoryLoading || viewingArchive || !trimmed || !sheetsSource.agentConfigured) return;
 
-    const timeLabel = nowWib();
-    const seq = idCounterRef.current;
-    idCounterRef.current += 3;
-    const userMsg: SimChatMessage = {
-      id: `u_${seq}`,
-      role: "user",
-      content: trimmed,
-      timestamp: timeLabel,
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setInputText("");
-    setBusy(true);
-    try {
-      const zone = businessProfile.timezone?.split(" ")[0];
-      const timeZone = zone === "WITA" ? "Asia/Makassar" : zone === "WIT" ? "Asia/Jayapura" : "Asia/Jakarta";
-      const localTime = new Date().toLocaleString("sv-SE", { timeZone }).replace(" ", "T");
-      const { reply, action } = await sendSimulatorPrompt({
-        prompt: trimmed,
-        history: messages.slice(1).slice(-30).map(({ role, content }) => ({ role, content })),
-        instructions: [businessProfile.name, agentConfig.systemInstructions, ...agentConfig.bookingRules].join("\n"),
-        localTime,
-        demo: {
-          units,
-          bookings: bookings.map(({ sewa_id, unit_id, status }) => ({ sewa_id, unit_id, status })),
-          enabled: agentConfig.tools.filter(t => t.enabled).map(t => t.name),
-          prefix: activePreset.bookingPrefix,
-          label: activePreset.unitLabel,
-        },
-      });
-      if (action) {
-        const { tool_name: tool, data } = action;
-        const target = tool === "check_availability" ? activePreset.resourceSheetName : activePreset.bookingSheetName;
-        if (tool === "create_booking") {
-          const created = addSimulatedBooking(data);
-          setHighlightedBookingIds(prev => [created.sewa_id, ...prev]);
-        } else if (tool === "cancel_booking") {
-          if (!cancelBooking(data.sewa_id)) throw new Error("Booking sudah berubah. Periksa tabel.");
-        } else {
-          appendActivityLog({ action: "check_availability", target, status: "Berhasil" });
-        }
-        const trace = { id: String(seq), toolName: tool, target, timestampWib: timeLabel, payload: { ...action } };
-        setActiveSheetTab(target);
-        setTraces(prev => [trace, ...prev]);
-        setExpandedTraceId(trace.id);
-      }
-      setMessages(prev => [...prev, { id: "a_" + seq, role: "assistant", content: reply,
-        timestamp: nowWib(), traceLabel: action?.tool_name }]);
-    } catch (error) {
-      setMessages(prev => [...prev, { id: "error_" + seq, role: "assistant",
-        content: error instanceof Error ? error.message : "Simulasi gagal.", timestamp: nowWib() }]);
-    } finally {
-      setBusy(false);
-    }
+      const id = `real_pending_${Date.now()}`;
+      setRealMessages(prev => [...prev, { id, role: "user", content: trimmed, timestamp: nowWib() }]);
+      setInputText(""); setBusy(true); setRealError("");
+      try {
+        const response = await fetch("/api/simulator/real", { method: "POST",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: trimmed }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "failed");
+        setRealMessages(prev => [...prev.filter(item => item.id !== id),
+          ...data.messages.map(storedMessage)]);
+        const timeLabel = nowWib();
+        setTraces((data.actions || []).map((action: { tool: string; success: boolean; error: string | null }, index: number) => ({
+          id: `real_${Date.now()}_${index}`, toolName: action.tool,
+          target: action.success ? "Google Sheet asli" : (action.error || "Gagal"),
+          timestampWib: timeLabel, payload: { success: action.success, error: action.error },
+        })));
+      } catch (error) {
+        const kind = error instanceof Error ? error.message : "failed";
+        setRealMessages(prev => prev.filter(item => item.id !== id));
+        setRealError(realErrors[kind] || "Pesan belum dapat diproses. Coba lagi.");
+      } finally { setBusy(false); }
   }
 
   function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -149,18 +137,51 @@ export default function SimulatorPage() {
     processUserPrompt(inputText);
   }
 
-  function handleResetConversation() {
-    setMessages(INITIAL_MESSAGES);
-    setTraces([]);
-    setExpandedTraceId(null);
-    setHighlightedBookingIds([]);
-    setInputText("");
+  async function handleResetConversation() {
+      if (viewingArchive) { await loadHistory(); return; }
+      setBusy(true); setRealError("");
+      try {
+        const response = await fetch("/api/simulator/real", { method: "DELETE" });
+        if (!response.ok) throw new Error("Gagal memulai percakapan baru.");
+        setRealMessages([]); setTraces([]); setInputText("");
+        setArchives([]);
+      } catch { setRealError("Gagal memulai percakapan baru."); }
+      finally { setBusy(false); }
+      return;
   }
 
-  const activeSheet =
-    sheets.find((s) => s.name === activeSheetTab) ?? sheets[0];
+  async function loadHistory(archiveId?: string) {
+    setRealHistoryLoading(true); setRealError("");
+    try {
+      const query = archiveId ? `?archive=${encodeURIComponent(archiveId)}` : "";
+      const response = await fetch(`/api/simulator/real${query}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error("Riwayat chat belum dapat dimuat.");
+      setRealMessages((data.messages || []).map(storedMessage));
+      setArchives(data.archives || []);
+      setViewingArchive(archiveId || null);
+      setTraces([]);
+    } catch { setRealError("Riwayat chat belum dapat dimuat."); }
+    finally { setRealHistoryLoading(false); }
+  }
 
-  const quickScenarios = activePreset.quickScenarios;
+  const realScenarios = ["Apa saja produk atau layanan yang tersedia?", "Berapa harga produk atau layanan yang tersedia?", "Apakah masih tersedia untuk hari ini?"];
+
+  if (!sheetsSource.file) {
+    return <DashboardShell title="Simulasi Chat">
+      <div className="mx-auto max-w-3xl py-6">
+        <EmptyState
+          icon={<ChatCircleDots size={28} weight="regular" />}
+          title="Simulasi Chat belum siap"
+          description="Hubungkan Google Sheets, analisis datanya, lalu atur AI Agent agar Anda bisa mencoba percakapan pelanggan berdasarkan data usaha yang sebenarnya."
+          action={<Link href="/integrations/sheets"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#0066D6] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#0052AD] transition-colors">
+            Hubungkan Google Sheets
+          </Link>}
+        />
+      </div>
+    </DashboardShell>;
+  }
 
   return (
     <DashboardShell title="Simulasi Chat">
@@ -171,7 +192,7 @@ export default function SimulatorPage() {
             <h2 className="text-xl font-bold tracking-tight text-[#1D1D1F]">
               Simulasi Chat
             </h2>
-            <Badge variant="info">Demo Python · Mock</Badge>
+            <Badge variant="info">Google Sheet asli · Baca saja</Badge>
           </div>
           <Button
             variant="secondary"
@@ -179,9 +200,21 @@ export default function SimulatorPage() {
             disabled={busy} onClick={handleResetConversation}
             leftIcon={<ArrowCounterClockwise size={16} weight="bold" />}
           >
-            Reset Percakapan
+            {viewingArchive ? "Kembali ke Chat Aktif" : "Percakapan Baru"}
           </Button>
         </div>
+
+        {!sheetsSource.agentConfigured && <p role="status" className="rounded-xl border border-[#C7DFFF] bg-[#E8F2FF] px-4 py-3 text-sm">Analisis dan setujui skema spreadsheet terlebih dahulu agar AI Agent dapat menjawab pesan.</p>}
+        {realError && <p role="alert" className="rounded-xl bg-[#FFF1F0] px-4 py-3 text-sm text-[#B42318]">{realError}</p>}
+        {archives.length > 0 && <details className="rounded-xl border border-[#E5E5EA] bg-white p-3 text-sm">
+          <summary className="cursor-pointer font-semibold text-[#1D1D1F]">Riwayat percakapan tersimpan ({archives.length})</summary>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {archives.map(item => <button key={item.id} type="button" disabled={busy || realHistoryLoading}
+              onClick={() => loadHistory(item.id)}
+              className={cn("rounded-lg border px-3 py-2 text-xs", viewingArchive === item.id ? "border-[#0066D6] bg-[#E8F2FF] text-[#0066D6]" : "border-[#E5E5EA] text-[#1D1D1F]")}>Sesi {new Date(item.lastMessageAt).toLocaleString("id-ID")}</button>)}
+          </div>
+        </details>}
+        {viewingArchive && <p className="text-xs text-[#6E6E73]">Riwayat ini hanya untuk dibaca. Pilih Kembali ke Chat Aktif untuk mengirim pesan baru.</p>}
 
         {/* Tab Mobile / Tablet (< lg) */}
         <div
@@ -240,29 +273,29 @@ export default function SimulatorPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-[#1D1D1F]">
-                    {agentConfig.name || "Asisten Rental PS Nusantara"}
+                    {`AI Agent ${businessProfile.name}`}
                   </p>
                   <p className="truncate text-xs text-[#6E6E73]">
-                    Data lokal{" "}
+                    Data Google Sheet{" "}
                     <span className="font-mono font-medium text-[#1D1D1F]">
-                      {businessProfile.spreadsheetTitle}
+                      {sheetsSource.file?.title}
                     </span>
                   </p>
                 </div>
               </div>
-              <Badge variant="success">{enabledToolsCount} Tools Aktif</Badge>
+              <Badge variant="success">Baca Saja</Badge>
             </div>
 
             {/* Bar Skenario Cepat */}
             <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E5EA] bg-[#F5F5F7] px-5 py-3">
               <span className="text-xs font-semibold text-[#6E6E73]">
-                Demo Python · Skenario Cepat:
+                Pertanyaan Cepat:
               </span>
-              {quickScenarios.map((scenario) => (
+              {realScenarios.map((scenario) => (
                 <button
                   key={scenario}
                   type="button"
-                  disabled={busy} onClick={() => processUserPrompt(scenario)}
+                disabled={busy || realHistoryLoading || !!viewingArchive || !sheetsSource.agentConfigured} onClick={() => processUserPrompt(scenario)}
                   className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] hover:border-[#007AFF] hover:bg-[#E8F2FF] hover:text-[#0066D6] transition-colors"
                 >
                   {scenario}
@@ -272,7 +305,7 @@ export default function SimulatorPage() {
 
             {/* Area Pesan */}
             <div className="flex min-h-[380px] max-h-[520px] flex-col gap-3.5 overflow-y-auto bg-[#FFFFFF] p-5">
-              {messages.map((msg) => (
+              {realHistoryLoading ? <p role="status" className="text-sm text-[#6E6E73]">Memuat riwayat percakapan...</p> : displayedMessages.map((msg) => (
                 <div key={msg.id} className="flex flex-col gap-2">
                   {msg.traceLabel && (
                     <div className="flex justify-center">
@@ -290,7 +323,7 @@ export default function SimulatorPage() {
                   >
                     <div
                       className={cn(
-                        "max-w-[88%] rounded-[14px] px-4 py-3 text-sm leading-relaxed",
+                        "max-w-[88%] whitespace-pre-wrap break-words rounded-[14px] px-4 py-3 text-sm leading-relaxed",
                         msg.role === "user"
                           ? "bg-[#0066D6] text-[#FFFFFF]"
                           : "border border-[#E5E5EA] bg-[#F5F5F7] text-[#1D1D1F]"
@@ -319,18 +352,19 @@ export default function SimulatorPage() {
                 <input
                   id="simulator-chat-input"
                   type="text"
-                  maxLength={2000}
+                  maxLength={1000}
                   value={inputText}
+                  disabled={!!viewingArchive || !sheetsSource.agentConfigured}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Tulis pesan uji coba pelanggan (contoh: Cek PS5 jam 19:00)..."
+                  placeholder="Tanya layanan, harga, atau ketersediaan di Google Sheet..."
                   className="min-h-[44px] w-full rounded-[10px] border border-[#8E8E93] bg-[#FFFFFF] px-3.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] hover:border-[#1D1D1F]"
                 />
               </div>
               <button
-                type="submit" disabled={busy}
+                type="submit" disabled={busy || realHistoryLoading || !!viewingArchive || !sheetsSource.agentConfigured}
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] bg-[#1D1D1F] px-5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#3A3A3C] transition-colors"
               >
-                {busy ? "Menunggu Python…" : "Kirim"}
+                {busy ? "Menunggu AI…" : "Kirim"}
               </button>
             </form>
           </Card>
@@ -348,7 +382,7 @@ export default function SimulatorPage() {
                 <div>
                   <CardTitle>Log Aksi AI Agent</CardTitle>
                   <CardDescription>
-                    Jejak pemanggilan tool dan payload JSON sesi ini.
+                    Jejak aksi baca Google Sheet pada sesi ini.
                   </CardDescription>
                 </div>
                 <span className="font-mono text-xs font-semibold text-[#6E6E73]">
@@ -358,7 +392,7 @@ export default function SimulatorPage() {
               <CardContent>
                 {traces.length === 0 ? (
                   <p className="rounded-[10px] border border-[#E5E5EA] bg-[#F5F5F7] px-3.5 py-5 text-center text-xs text-[#6E6E73]">
-                    Klik salah satu Skenario Cepat atau kirim pesan untuk melihat jejak pemanggilan tool.
+                    Kirim pertanyaan untuk melihat aksi baca Google Sheet.
                   </p>
                 ) : (
                   <ul className="flex flex-col gap-2.5">
@@ -417,98 +451,13 @@ export default function SimulatorPage() {
               </CardContent>
             </Card>
 
-            {/* Kartu 2: Tabel Demo Lokal */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Table size={18} weight="regular" aria-hidden="true" className="text-[#007AFF]" />
-                  <CardTitle>Tabel Demo Lokal</CardTitle>
-                </div>
-                <CardDescription>
-                  Transaksi disimpan di browser. Google Sheets asli tidak berubah.
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent className="flex flex-col gap-3.5">
-                {/* Tab Switcher Sheet */}
-                <div
-                  role="tablist"
-                  aria-label="Pilih tab Google Sheets"
-                  className="flex flex-wrap gap-1.5 rounded-[10px] border border-[#E5E5EA] bg-[#F5F5F7] p-1"
-                >
-                  {[activePreset.resourceSheetName, activePreset.customerSheetName, activePreset.bookingSheetName].map((tabName) => {
-                    const active = activeSheetTab === tabName;
-                    return (
-                      <button
-                        key={tabName}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setActiveSheetTab(tabName)}
-                        className={cn(
-                          "min-h-[44px] flex-1 rounded-[8px] px-2.5 font-mono text-xs font-semibold transition-colors",
-                          active
-                            ? "bg-[#FFFFFF] text-[#0066D6] border border-[#E5E5EA]"
-                            : "text-[#6E6E73] hover:text-[#1D1D1F]"
-                        )}
-                      >
-                        {tabName}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Tabel Pratinjau */}
-                <div className="overflow-x-auto -mx-5 px-5">
-                  <table className="w-full min-w-[360px] border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#E5E5EA] font-mono text-[11px] font-semibold text-[#6E6E73]">
-                        {activeSheet.columns.slice(0, 4).map((col) => (
-                          <th key={col.key} className="pb-2 pr-3">
-                            {col.key}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E5E5EA]">
-                      {activeSheet.rows.slice(0, 6).map((row, idx) => {
-                        const rowKey = String(row[activeSheet.primaryKey] ?? idx);
-                        const isNew =
-                          activeSheet.name === activePreset.bookingSheetName &&
-                          highlightedBookingIds.includes(rowKey);
-
-                        return (
-                          <tr
-                            key={rowKey}
-                            className={cn(isNew && "bg-[#E8F2FF]")}
-                          >
-                            {activeSheet.columns.slice(0, 4).map((col, colIdx) => (
-                              <td
-                                key={col.key}
-                                className="py-2.5 pr-3 font-mono text-[11px] text-[#1D1D1F]"
-                              >
-                                <span className="inline-flex items-center gap-1.5">
-                                  <span>{String(row[col.key] ?? "-")}</span>
-                                  {isNew && colIdx === 0 && (
-                                    <span className="rounded-[6px] bg-[#0066D6] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#FFFFFF]">
-                                      Baru
-                                    </span>
-                                  )}
-                                </span>
-                              </td>
-                            ))}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                <p className="border-t border-[#E5E5EA] pt-3 text-xs leading-relaxed text-[#6E6E73]">
-                  Data uji coba di halaman ini tidak mengubah transaksi asli sampai bot dipublikasikan.
-                </p>
-              </CardContent>
-            </Card>
+            <Card><CardHeader><CardTitle>Google Sheet asli</CardTitle>
+              <CardDescription>Sumber jawaban AI Agent yang telah Anda hubungkan.</CardDescription>
+              </CardHeader><CardContent className="space-y-3 text-sm">
+                <p className="rounded-lg border border-[#C7DFFF] bg-[#E8F2FF] p-3">{sheetsSource.file?.title}</p>
+                <p className="text-[#6E6E73]">AI membaca data terbaru saat Anda mengirim pertanyaan.</p>
+                <p className="text-[#6E6E73]">Percakapan disimpan terenkripsi di MySQL dan dimuat kembali saat halaman dibuka.</p>
+              </CardContent></Card>
           </div>
         </div>
       </div>

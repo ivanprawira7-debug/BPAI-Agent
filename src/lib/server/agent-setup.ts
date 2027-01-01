@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "./db";
 import { SheetError } from "./sheets-data";
 import { connectionFor, sheetsAccess, type Owner } from "./sheets-account";
+import { formatAgentReply } from "./format-agent-reply";
 
 const READ_CAPABILITIES = ["get_product_information", "get_rental_price", "check_availability", "check_inventory"] as const;
 const ZONES: Record<string, [string, string]> = {
@@ -161,7 +162,10 @@ export async function compileAgent(owner: Owner, input: unknown) {
   return readAgentSetup(owner);
 }
 
-export async function testAgent(owner: Owner, input: unknown) {
+export async function testAgent(owner: Owner, input: unknown, options?: {
+  conversationId: string;
+  history: { role: "user" | "assistant"; content: string }[];
+}) {
   const value = input as { message?: string } | null;
   if (!value || typeof value.message !== "string" || !value.message.trim() || value.message.length > 1000)
     throw new SheetError("agent_invalid", 400);
@@ -190,10 +194,15 @@ export async function testAgent(owner: Owner, input: unknown) {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", "X-Internal-Service-Key": key,
         "X-Google-Access-Token": token },
-      body: JSON.stringify({ business_id: owner.workspaceId.toString(), conversation_id: crypto.randomUUID(),
-        user_message: value.message.trim(), history: [], sheets_context: { spreadsheet_id: file.spreadsheetId, dry_run: true },
+      body: JSON.stringify({ business_id: owner.workspaceId.toString(),
+        conversation_id: options?.conversationId ?? crypto.randomUUID(),
+        user_message: value.message.trim(), history: options?.history ?? [],
+        sheets_context: { spreadsheet_id: file.spreadsheetId, dry_run: true },
         agent: { agent_id: version.agentId.toString(), agent_version: version.versionNo,
-          compiled_system_prompt: version.compiledPrompt, tools: readTools,
+          compiled_system_prompt: version.compiledPrompt +
+            "\n\nMode ini hanya mengizinkan pembacaan Google Sheet. Jangan mengaku telah membuat, mengubah, atau membatalkan booking. Bila pelanggan ingin booking, jelaskan bahwa pencatatan otomatis belum aktif." +
+            "\n\nFormat jawaban untuk chat: gunakan teks polos tanpa Markdown atau HTML. Pisahkan pengantar, daftar, dan penutup dengan baris kosong. Setiap pilihan layanan dan harganya harus berada pada baris tersendiri. Tampilkan URL lengkap untuk tautan, bukan format [teks](URL).",
+          tools: readTools,
           timezone: zone, current_local_datetime_iso: localTime,
           require_explicit_confirmation: true } }),
     });
@@ -219,6 +228,6 @@ export async function testAgent(owner: Owner, input: unknown) {
   const result = await response.json() as { reply_text?: string; executed_actions?: { tool_name: string;
     success: boolean; error_code?: string }[] };
   if (!result.reply_text) throw new SheetError("test_failed", 502);
-  return { reply: result.reply_text, actions: (result.executed_actions ?? []).map(a => ({
+  return { reply: formatAgentReply(result.reply_text), actions: (result.executed_actions ?? []).map(a => ({
     tool: a.tool_name, success: a.success, error: a.error_code ?? null })) };
 }

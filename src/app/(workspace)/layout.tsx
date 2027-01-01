@@ -11,7 +11,8 @@ async function OwnerArea({ children }: { children: React.ReactNode }) {
   if (!workspace) redirect("/onboarding/business");
   const source = googleSubject ? await savedSource({
     workspaceId: workspace.id, connectedById: user.id, googleSubject, email: user.email,
-  }) : { email: user.email, connected: false, file: null, schemaApproved: false, agentConfigured: false };
+  }) : { email: user.email, connected: false, file: null, schemaApproved: false,
+    agentConfigured: false, telegramConnected: false, telegramActive: false };
   const profile = {
     id: workspace.id.toString(),
     name: workspace.nama,

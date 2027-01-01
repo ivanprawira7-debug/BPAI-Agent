@@ -83,18 +83,18 @@ export function LandingHero() {
           </nav>
 
           <div className="hidden items-center gap-2.5 md:flex">
-            <Link
-              href="/login"
+            <a
+              href="/api/auth/google"
               className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-4 text-sm font-semibold text-[#FFFFFF] hover:bg-[#FFFFFF]/10 transition-colors"
             >
               Masuk
-            </Link>
-            <Link
-              href="/register"
+            </a>
+            <a
+              href="/api/auth/google"
               className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
             >
               Mulai Gratis
-            </Link>
+            </a>
           </div>
 
           <button
@@ -147,18 +147,18 @@ export function LandingHero() {
               </a>
             </nav>
             <div className="mt-3 flex flex-col gap-2 border-t border-[#FFFFFF]/15 pt-3">
-              <Link
-                href="/login"
+              <a
+                href="/api/auth/google"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#FFFFFF]/25 px-4 text-sm font-semibold text-[#FFFFFF]"
               >
                 Masuk
-              </Link>
-              <Link
-                href="/register"
+              </a>
+              <a
+                href="/api/auth/google"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#1D1D1F]"
               >
                 Mulai Gratis
-              </Link>
+              </a>
             </div>
           </div>
         )}
@@ -193,12 +193,12 @@ export function LandingHero() {
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/register"
+            <a
+              href="/api/auth/google"
               className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-5 py-2.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
             >
               Hubungkan Google Sheets
-            </Link>
+            </a>
             <a
               href="#studi-kasus"
               className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] border border-[#FFFFFF]/30 bg-[#1D1D1F]/40 px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#1D1D1F]/70 transition-colors"

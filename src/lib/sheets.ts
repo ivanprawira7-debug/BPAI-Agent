@@ -4,6 +4,8 @@ export type SheetsSource = {
   file: { id: string; title: string } | null;
   schemaApproved: boolean;
   agentConfigured: boolean;
+  telegramConnected: boolean;
+  telegramActive: boolean;
 };
 
 export type SpreadsheetPreview = {

@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CodeChallengeMethod } from "google-auth-library";
 import { flowCookie, googleClient } from "@/lib/server/google";
-import { cookieOptions, origin, randomToken } from "@/lib/server/session";
+import { cookieOptions, currentOwner, origin, randomToken } from "@/lib/server/session";
 
 export async function GET(request: NextRequest) {
-  if (request.nextUrl.origin !== origin) return NextResponse.redirect(origin + "/api/auth/google");
+  // Di balik reverse proxy, nextUrl.origin dapat berisi alamat HTTP internal.
+  // Host request tetap menunjukkan domain publik yang dipakai browser.
+  if (request.headers.get("host") !== new URL(origin).host)
+    return NextResponse.redirect(origin + "/api/auth/google");
   try {
+    const owner = await currentOwner();
+    if (owner) {
+      const response = NextResponse.redirect(origin + (owner.workspace ? "/dashboard" : "/onboarding/business"), 303);
+      response.headers.set("Cache-Control", "no-store");
+      return response;
+    }
     const google = googleClient();
     const { codeVerifier, codeChallenge } = await google.generateCodeVerifierAsync();
     const state = randomToken();
@@ -22,6 +31,6 @@ export async function GET(request: NextRequest) {
     });
     return response;
   } catch {
-    return NextResponse.redirect(origin + "/login?error=config", 303);
+    return NextResponse.redirect(origin + "/?error=config", 303);
   }
 }

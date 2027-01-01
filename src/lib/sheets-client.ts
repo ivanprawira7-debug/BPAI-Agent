@@ -7,7 +7,7 @@ export async function requestSheets<T>(method: "GET" | "POST" | "DELETE", path =
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
-    if (data?.error === "session") window.location.replace(new URL("/login", window.location.origin).href);
+    if (data?.error === "session") window.location.replace(new URL("/", window.location.origin).href);
     throw new Error(data?.error ?? "failed");
   }
   return data;

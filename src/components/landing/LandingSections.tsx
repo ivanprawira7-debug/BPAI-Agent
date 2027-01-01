@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import {
   CalendarCheck,
   Camera,
@@ -10,7 +9,6 @@ import {
   FileXls,
   GameController,
   GitBranch,
-  Key,
   LockSimple,
   PaperPlaneTilt,
   Scissors,
@@ -68,13 +66,6 @@ const CORE_FEATURES = [
     description:
       "Hubungkan token BotFather dalam hitungan menit dengan webhook otomatis dan tombol publikasi satu klik.",
     icon: PaperPlaneTilt,
-    highlighted: false,
-  },
-  {
-    title: "Kunci API & Log Aktivitas",
-    description:
-      "Pantau setiap pembacaan dan penulisan ke Google Sheets lengkap dengan waktu WIB serta pengelolaan API key.",
-    icon: Key,
     highlighted: false,
   },
 ];
@@ -391,18 +382,18 @@ export function LandingSections() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/register"
+            <a
+              href="/api/auth/google"
               className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-5 py-2.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
             >
               Mulai Gratis
-            </Link>
-            <Link
-              href="/login"
+            </a>
+            <a
+              href="/api/auth/google"
               className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] border border-[#FFFFFF]/30 px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#FFFFFF]/10 transition-colors"
             >
               Masuk
-            </Link>
+            </a>
           </div>
         </div>
       </section>
@@ -432,12 +423,18 @@ export function LandingSections() {
             <a href="#studi-kasus" className="hover:text-[#1D1D1F]">
               Studi Kasus
             </a>
-            <Link href="/login" className="hover:text-[#1D1D1F]">
+            <a href="/api/auth/google" className="hover:text-[#1D1D1F]">
               Masuk
-            </Link>
-            <Link href="/register" className="font-semibold text-[#0066D6] hover:underline">
+            </a>
+            <a href="/api/auth/google" className="font-semibold text-[#0066D6] hover:underline">
               Mulai Gratis
-            </Link>
+            </a>
+            <a href="/privacy" className="hover:text-[#1D1D1F]">
+              Kebijakan Privasi
+            </a>
+            <a href="/terms" className="hover:text-[#1D1D1F]">
+              Syarat Layanan
+            </a>
           </div>
         </div>
       </footer>
