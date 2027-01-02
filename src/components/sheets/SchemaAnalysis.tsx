@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { Dropdown } from "@/components/ui/Input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 
 type Column = { id: string; name: string; index: number; field: string; type: string;
@@ -101,12 +102,23 @@ export function SchemaAnalysis({ file }: { file: { id: string; title: string } }
           </button>)}</div>
         </CardContent></Card>
         {tab && <Card><CardHeader><CardTitle>{tab.title}</CardTitle></CardHeader><CardContent>
-          <label className="mb-4 block text-sm">Peran tab
-            <select className="ml-3 rounded-lg border p-2" value={tab.role} disabled={busy || version.status !== "review"}
-              onChange={e => void send("PATCH", { kind: "role", id: tab.id, value: e.target.value })}>
-              {roleOptions.map(o => <option key={o} value={o}>{o}</option>)}
-            </select>
-          </label>
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <label htmlFor="schema-tab-role" className="text-sm font-medium text-[#1D1D1F]">
+              Peran tab
+            </label>
+            <div className="w-52">
+              <Dropdown
+                id="schema-tab-role"
+                aria-label="Peran tab"
+                value={tab.role}
+                disabled={busy || version.status !== "review"}
+                compact
+                mono
+                options={roleOptions.map(o => ({ value: o, label: o }))}
+                onValueChange={val => void send("PATCH", { kind: "role", id: tab.id, value: val })}
+              />
+            </div>
+          </div>
           {tab.warnings?.length > 0 && <ul className="mb-4 list-disc pl-5 text-xs text-[#B25000]">
             {tab.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
@@ -114,14 +126,28 @@ export function SchemaAnalysis({ file }: { file: { id: string; title: string } }
               <th className="p-2">Tipe</th><th className="p-2">Status</th></tr></thead>
             <tbody>{tab.columns.map(c => <tr key={c.id} className="border-b">
               <td className="p-2 font-mono text-xs">{c.name}</td>
-              <td className="p-2"><select aria-label={"Makna " + c.name} className="w-full rounded border p-2"
-                value={c.field} disabled={busy || version.status !== "review"}
-                onChange={e => void send("PATCH", { kind: "field", id: c.id, value: e.target.value })}>
-                {fieldOptions.map(o => <option key={o}>{o}</option>)}</select></td>
-              <td className="p-2"><select aria-label={"Tipe " + c.name} className="w-full rounded border p-2"
-                value={c.type} disabled={busy || version.status !== "review"}
-                onChange={e => void send("PATCH", { kind: "type", id: c.id, value: e.target.value })}>
-                {typeOptions.map(o => <option key={o}>{o}</option>)}</select></td>
+              <td className="p-2">
+                <Dropdown
+                  aria-label={"Makna " + c.name}
+                  value={c.field}
+                  disabled={busy || version.status !== "review"}
+                  compact
+                  mono
+                  options={fieldOptions.map(o => ({ value: o, label: o }))}
+                  onValueChange={val => void send("PATCH", { kind: "field", id: c.id, value: val })}
+                />
+              </td>
+              <td className="p-2">
+                <Dropdown
+                  aria-label={"Tipe " + c.name}
+                  value={c.type}
+                  disabled={busy || version.status !== "review"}
+                  compact
+                  mono
+                  options={typeOptions.map(o => ({ value: o, label: o }))}
+                  onValueChange={val => void send("PATCH", { kind: "type", id: c.id, value: val })}
+                />
+              </td>
               <td className="p-2 text-xs">{c.formula ? "Formula · " : ""}{c.needsReview ? "Perlu review" : "OK"}
                 <span className="block text-[#6E6E73]">{Math.round(c.confidence * 100)}% yakin</span></td>
             </tr>)}</tbody>

@@ -10,7 +10,11 @@ Endpoint aktif:
 - POST /ai/v1/evaluate            : [AI-5] Automated Evaluation Suite (10 Skenario Wajib)
 """
 
+import logging
+
 from fastapi import Depends, FastAPI, Header, HTTPException, status
+
+logger = logging.getLogger("uvicorn.error")
 
 from app.actions import GoogleSheetsActionEngine, GoogleSheetsClient
 from app.agent import AgentRuntime, compile_agent_config

@@ -203,7 +203,7 @@ class GeminiProvider(BaseLLMProvider):
             raise LLMStructuredOutputError("Gemini tidak mengembalikan kandidat jawaban.")
 
         parts = (candidates[0].get("content") or {}).get("parts") or []
-        raw_text = "".join(part.get("text", "") for part in parts if "text" in part)
+        raw_text = "".join(part.get("text", "") for part in parts if "text" in part and not part.get("thought"))
         cleaned_json = strip_markdown_json_fence(raw_text)
 
         try:
