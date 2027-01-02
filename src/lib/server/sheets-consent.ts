@@ -49,7 +49,12 @@ export async function beginSheetsConsent(request: NextRequest) {
     }), { ...cookieOptions, path: callback, maxAge: 600 });
     return response;
   } catch (error) {
-    return finish(error instanceof SheetError ? error.kind : "config");
+    if (error instanceof SheetError) return finish(error.kind);
+    if (error instanceof Error && ["Missing vault key", "Invalid vault key", "Invalid local vault"].includes(error.message))
+      return finish("vault_key");
+    if (error instanceof Error && error.message === "Google OAuth belum dikonfigurasi.")
+      return finish("google_credentials");
+    return finish("config");
   }
 }
 

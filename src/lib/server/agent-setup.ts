@@ -326,7 +326,7 @@ export async function runTelegramAgentTurn(
   } : undefined;
 
   const extraPrompt = params.callerRole === "owner"
-    ? "\n\nFormat jawaban untuk chat Telegram: gunakan teks polos tanpa Markdown atau HTML yang berantakan. Sajikan ringkasan dengan rapi dan jelas."
+    ? "\n\nOwner boleh meminta penambahan, perubahan, atau penghapusan data pada semua tab yang disetujui. Gunakan manage_worksheet_record untuk menyusun perubahan satu baris. Saat menambah, jangan membuat ID sendiri; server akan membuat ID otomatis dan menempatkan data tepat di bawah header. Untuk mengubah atau menghapus, tentukan kolom dan nilai identitas baris yang unik; jika belum jelas, tanyakan dulu. Jangan mengklaim data sudah berubah saat tool baru menyiapkan pratinjau. Server akan meminta konfirmasi owner sebelum menulis. Format jawaban Telegram sebagai teks polos yang rapi."
     : bookingEnabled
       ? "\n\nJika pelanggan ingin melakukan booking/pemesanan, kumpulkan secara bertahap 5 data wajib: layanan/unit, tanggal & jam mulai, durasi atau jumlah, nama lengkap, dan nomor HP/WhatsApp aktif. Setelah lengkap, tampilkan ringkasan untuk konfirmasi pelanggan, lalu panggil tool create_booking agar server memvalidasi harga, ketersediaan, dan mengirim persetujuan ke pemilik usaha. Jangan pernah mengklaim booking berhasil sebelum server memprosesnya." +
         "\n\nFormat jawaban untuk chat Telegram: gunakan teks polos tanpa Markdown atau HTML. Pisahkan pengantar, daftar, dan penutup dengan baris kosong."
@@ -353,7 +353,7 @@ export async function runTelegramAgentTurn(
         sheets_context: {
           spreadsheet_id: file.spreadsheetId,
           dry_run: false,
-          defer_write_tools: params.callerRole === "customer",
+          defer_write_tools: true,
         },
         agent: {
           agent_id: version.agentId.toString(),

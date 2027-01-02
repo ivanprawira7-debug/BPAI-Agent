@@ -5,10 +5,9 @@ import { db } from "./db";
 import { vaultKey } from "./google-vault";
 import { connectionFor, sheetsAccess, type Owner } from "./sheets-account";
 import {
-  appendSheetRow,
   findBookingRowNumber,
+  insertSheetRowBelowHeader,
   readSheetValues,
-  sanitizeSheetCell,
   updateSheetCell,
 } from "./sheets-booking";
 import { telegramCall, telegramMethod } from "./telegram-connection";
@@ -276,7 +275,10 @@ async function updateBookingRowStatusInSheet(params: {
         bookingCode,
       );
       headers = found.headers;
-      if (found.rowNumber) rowNumber = found.rowNumber;
+      if (!found.rowNumber) {
+        return { ok: false, rowNumber: null, error: `Baris booking ${bookingCode} tidak ditemukan di Sheet.` };
+      }
+      rowNumber = found.rowNumber;
     } else {
       const raw = await readSheetValues(token, spreadsheetId, txSheet.title);
       headers = (raw[txSheet.headerRowIndex] ?? []).map(h => h.replace(/\s+/g, " ").trim());
@@ -653,13 +655,13 @@ export async function createCustomerBooking(params: {
   setCol("created_at", formatSheetDateTime(now, zone));
 
   const rowValues = txHeaders.map(h =>
-    readonlyFormulas.has(h.toLowerCase()) ? "" : sanitizeSheetCell(rowMap[h] ?? ""),
+    readonlyFormulas.has(h.toLowerCase()) ? "" : String(rowMap[h] ?? "").replace(/[\t\r\n]+/g, " "),
   );
 
   let appendedRowNumber: number | null = null;
   try {
-    const appended = await appendSheetRow(token, file.spreadsheetId, txSheet.title, rowValues);
-    appendedRowNumber = appended.rowNumber;
+    appendedRowNumber = await insertSheetRowBelowHeader(token, file.spreadsheetId,
+      Number(txSheet.sheetGid), txSheet.headerRowIndex, rowValues);
   } catch (err) {
     // Penulisan Sheet gagal -> lepas hold di MySQL & tandai gagal_tulis_sheet
     const errMsg = err instanceof Error ? err.message.slice(0, 200) : "Gagal menulis baris ke Google Sheet.";
@@ -690,7 +692,7 @@ export async function createCustomerBooking(params: {
       },
     });
   } catch (err) {
-    console.error("[booking-reconcile] Sheet append sukses tetapi update MySQL gagal", {
+    console.error("[booking-reconcile] Sheet insert sukses tetapi update MySQL gagal", {
       bookingCode,
       appendedRowNumber,
     });

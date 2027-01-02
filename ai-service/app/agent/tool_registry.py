@@ -600,7 +600,7 @@ def build_agent_tools(
                                 "description": "4 digit terakhir nomor HP pelanggan untuk verifikasi kepemilikan.",
                             },
                         },
-                        "required": ["transaction_id"],
+                        "required": ["transaction_id", "customer_phone_last4"],
                     },
                     requires_confirmation=False,
                     sheet_binding={

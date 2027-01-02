@@ -22,7 +22,18 @@ const messages: Record<string, string> = {
   agent_required: "Simpan konfigurasi AI Agent sebelum mengaktifkan bot.",
   webhook_failed: "Webhook gagal dipasang. Periksa URL HTTPS dan coba lagi.",
   webhook_remove_failed: "Webhook lama belum berhasil dilepas dari Telegram. Coba lagi.",
+  database_migration: "Tabel akses owner belum tersedia. Jalankan npm run db:deploy, lalu coba lagi.",
+  owner_unavailable: "Server belum dapat membuat kode owner. Periksa koneksi MySQL, kunci enkripsi, dan log Next.js.",
 };
+
+async function ownerResponse<T extends { error?: string }>(response: Response, fallback: string): Promise<T> {
+  const data = await response.json().catch(() => null) as T | null;
+  if (!data || typeof data !== "object") {
+    throw new Error("Server tidak mengirim respons yang valid. Periksa log Next.js dan koneksi MySQL.");
+  }
+  if (!response.ok) throw new Error(messages[data.error || ""] || fallback);
+  return data;
+}
 
 export default function TelegramIntegrationPage() {
   const router = useRouter();
@@ -46,8 +57,7 @@ export default function TelegramIntegrationPage() {
         return response.json() as Promise<{ bot: Bot | null }>;
       }),
       fetch("/api/telegram/owner", { cache: "no-store" }).then(async response => {
-        if (!response.ok) return { owner: null };
-        return response.json() as Promise<{ owner: OwnerLink | null }>;
+        return ownerResponse<{ owner: OwnerLink | null; error?: string }>(response, "Gagal memuat status akses owner.");
       }),
     ])
       .then(([connData, ownerData]) => {
@@ -113,8 +123,8 @@ export default function TelegramIntegrationPage() {
     setOwnerBusy(true); setError("");
     try {
       const response = await fetch("/api/telegram/owner", { method: "POST" });
-      const data = await response.json() as { pairing?: PairingPayload; owner?: OwnerLink; error?: string };
-      if (!response.ok || !data.pairing) throw new Error(messages[data.error || ""] || "Gagal membuat kode akses owner.");
+      const data = await ownerResponse<{ pairing?: PairingPayload; owner?: OwnerLink; error?: string }>(response, "Gagal membuat kode akses owner.");
+      if (!data.pairing) throw new Error("Server belum mengirim kode akses owner. Periksa log Next.js.");
       setPairing(data.pairing);
       if (data.owner) setOwnerLink(data.owner);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal membuat kode akses owner."); }
@@ -125,8 +135,7 @@ export default function TelegramIntegrationPage() {
     setOwnerBusy(true); setError("");
     try {
       const response = await fetch("/api/telegram/owner", { method: "DELETE" });
-      const data = await response.json() as { owner?: OwnerLink; error?: string };
-      if (!response.ok) throw new Error(messages[data.error || ""] || "Gagal mencabut akses owner.");
+      const data = await ownerResponse<{ owner?: OwnerLink; error?: string }>(response, "Gagal mencabut akses owner.");
       setPairing(null);
       if (data.owner) setOwnerLink(data.owner);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal mencabut akses owner."); }

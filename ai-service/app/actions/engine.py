@@ -78,6 +78,22 @@ def _normalize_header(h: Any) -> str:
     return re.sub(r"\s+", " ", str(h or "").strip())
 
 
+def _next_prefixed_id(
+    records: list[tuple[int, dict[str, Any]]], column: str, prefix: str, width: int
+) -> str:
+    """Cari nomor terbesar agar penghapusan baris tidak membuat ID berikutnya bentrok."""
+    existing = {str(row.get(column, "")).strip() for _, row in records} if column else set()
+    pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)$", re.IGNORECASE)
+    matches = [pattern.fullmatch(value) for value in existing]
+    max_number = max((int(match.group(1)) for match in matches if match), default=0)
+    number = max_number + 1
+    candidate = f"{prefix}-{number:0{width}d}"
+    while candidate in existing:
+        number += 1
+        candidate = f"{prefix}-{number:0{width}d}"
+    return candidate
+
+
 class GoogleSheetsActionEngine:
     """Eksekutor deterministik seluruh tool bisnis terhadap Google Sheets API v4."""
 
@@ -566,7 +582,7 @@ class GoogleSheetsActionEngine:
                 )
 
             cust_cols = cust_b.get("columns") or {}
-            new_cust_id = f"CUST-{len(existing) + 1:03d}"
+            new_cust_id = _next_prefixed_id(existing, cust_cols.get("customer_id", ""), "CUST", 3)
             row_dict: dict[str, Any] = {}
             if cust_cols.get("customer_id"):
                 row_dict[cust_cols["customer_id"]] = new_cust_id
@@ -581,8 +597,9 @@ class GoogleSheetsActionEngine:
                 row_values = self._assemble_row_values(
                     headers, row_dict, cust_b.get("readonly_formula_columns") or []
                 )
-                await self.sheets_client.append_row(
-                    self.spreadsheet_id, cust_b["sheet_name"], row_values
+                await self.sheets_client.insert_row_below_header(
+                    self.spreadsheet_id, int(cust_b["sheet_id"]),
+                    int(cust_b.get("header_row_index", 0)), row_values,
                 )
 
             return ToolExecutionResult(
@@ -674,7 +691,7 @@ class GoogleSheetsActionEngine:
 
             # Harga 100% dihitung secara deterministik dari Google Sheets!
             total_price = int(unit_price * billing_multiplier)
-            new_tx_id = f"RENT-{len(tx_records) + 1:04d}"
+            new_tx_id = _next_prefixed_id(tx_records, (tx_b.get("columns") or {}).get("transaction_id", ""), "RENT", 4)
 
             # Daftarkan pelanggan otomatis ke tab Pelanggan jika belum ada
             customer_id = ""
@@ -697,7 +714,7 @@ class GoogleSheetsActionEngine:
                 if existing_cust and id_c_col:
                     customer_id = str(existing_cust.get(id_c_col, ""))
                 else:
-                    customer_id = f"CUST-{len(cust_records) + 1:03d}"
+                    customer_id = _next_prefixed_id(cust_records, id_c_col, "CUST", 3)
                     cust_row: dict[str, Any] = {}
                     if id_c_col:
                         cust_row[id_c_col] = customer_id
@@ -706,9 +723,9 @@ class GoogleSheetsActionEngine:
                     if phone_col:
                         cust_row[phone_col] = req_phone
                     if not self.dry_run and cust_headers:
-                        await self.sheets_client.append_row(
-                            self.spreadsheet_id,
-                            cust_b["sheet_name"],
+                        await self.sheets_client.insert_row_below_header(
+                            self.spreadsheet_id, int(cust_b["sheet_id"]),
+                            int(cust_b.get("header_row_index", 0)),
                             self._assemble_row_values(
                                 cust_headers,
                                 cust_row,
@@ -743,8 +760,9 @@ class GoogleSheetsActionEngine:
                 row_values = self._assemble_row_values(
                     tx_headers, tx_row, tx_b.get("readonly_formula_columns") or []
                 )
-                await self.sheets_client.append_row(
-                    self.spreadsheet_id, tx_b["sheet_name"], row_values
+                await self.sheets_client.insert_row_below_header(
+                    self.spreadsheet_id, int(tx_b["sheet_id"]),
+                    int(tx_b.get("header_row_index", 0)), row_values,
                 )
 
             return ToolExecutionResult(
@@ -775,10 +793,21 @@ class GoogleSheetsActionEngine:
             id_col = tx_cols.get("transaction_id", "")
             phone_col = tx_cols.get("customer_phone", "")
 
+            if self.caller_role == "customer" and (
+                not re.fullmatch(r"\d{4}", phone_last4) or not phone_col
+            ):
+                return ToolExecutionResult(
+                    tool_call_id=tool_call_id,
+                    tool_name=tool_name,
+                    success=False,
+                    error_code="OWNERSHIP_VERIFICATION_REQUIRED",
+                    error_message="Sebutkan 4 digit terakhir nomor HP pesanan untuk memeriksa status.",
+                )
+
             for _, row in records:
                 if str(row.get(id_col, "")).strip().lower() == tx_id:
                     stored_phone = re.sub(r"\D", "", str(row.get(phone_col, "")))
-                    if phone_last4 and stored_phone and not stored_phone.endswith(phone_last4):
+                    if self.caller_role == "customer" and (not stored_phone or not stored_phone.endswith(phone_last4)):
                         return ToolExecutionResult(
                             tool_call_id=tool_call_id,
                             tool_name=tool_name,
@@ -786,11 +815,19 @@ class GoogleSheetsActionEngine:
                             error_code="PRIVACY_MISMATCH",
                             error_message="4 digit terakhir nomor HP tidak cocok dengan pemilik transaksi.",
                         )
+                    safe_row = row if self.caller_role == "owner" else {
+                        label: row.get(column, "") for label, column in {
+                            "transaction_id": id_col,
+                            "item_name": tx_cols.get("item_name", ""),
+                            "start_datetime": tx_cols.get("start_datetime", ""),
+                            "status": tx_cols.get("status", ""),
+                        }.items() if column
+                    }
                     return ToolExecutionResult(
                         tool_call_id=tool_call_id,
                         tool_name=tool_name,
                         success=True,
-                        data={"transaction": row},
+                        data={"transaction": safe_row},
                     )
 
             return ToolExecutionResult(

@@ -55,6 +55,16 @@ class InMemoryGoogleSheetsTransport(httpx.AsyncBaseTransport):
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         self.seen_auth_headers.append(request.headers.get("Authorization", ""))
+        if request.method == "POST" and request.url.path.endswith(":batchUpdate"):
+            body = json.loads(request.content.decode("utf-8"))
+            insert = body["requests"][0]["insertDimension"]["range"]
+            paste = body["requests"][1]["pasteData"]
+            sheet_name = list(self.sheets)[insert["sheetId"]]
+            row_index = insert["startIndex"]
+            row = paste["data"].split("\t")
+            self.sheets[sheet_name].insert(row_index, row)
+            self.write_calls.append({"method": "INSERT", "sheet": sheet_name, "row": row_index + 1})
+            return httpx.Response(status_code=200, json={"replies": [{}, {}]})
         sheet_name = self._extract_sheet_name(request.url.path)
 
         if request.method == "GET":
@@ -125,8 +135,8 @@ async def _build_compiled_tools():
             spreadsheet_id="spreadsheet_abc",
             spreadsheet_name="Rental_PS_DB",
             worksheets=[
-                RawWorksheetInput(sheet_name=name, headers=rows[0], sample_rows=rows[1:], total_rows=len(rows) - 1)
-                for name, rows in sheets.items()
+                RawWorksheetInput(sheet_name=name, sheet_id=index, headers=rows[0], sample_rows=rows[1:], total_rows=len(rows) - 1)
+                for index, (name, rows) in enumerate(sheets.items())
             ],
         )
     )
@@ -201,12 +211,14 @@ async def test_create_booking_writes_to_google_sheets_protects_formula_and_sanit
     assert len(transport.sheets["Penyewaan"]) == 3
     assert len(transport.sheets["Pelanggan"]) == 3
 
-    appended_tx = transport.sheets["Penyewaan"][2]
+    appended_tx = transport.sheets["Penyewaan"][1]
     assert appended_tx[0] == "RENT-0002"
     # Formula injection wajib diawali tanda petik tunggal (')
     assert appended_tx[4].startswith("'=HYPERLINK")
     # Kolom 'total_bayar' (index 8) terdeteksi berisi formula (=H2*15000) -> TIDAK BOLEH ditimpa!
     assert appended_tx[8] == ""
+    assert transport.sheets["Penyewaan"][2][0] == "RENT-0001"
+    assert transport.write_calls[0]["method"] == "INSERT"
 
 
 async def test_concurrent_bookings_prevent_double_booking_and_idempotency_prevents_duplicates() -> None:

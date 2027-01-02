@@ -65,37 +65,29 @@ export async function readSheetValues(
   return (data.values ?? []).map(row => row.map(cell => String(cell ?? "")));
 }
 
-export function parseUpdatedRowNumber(updatedRange?: string): number | null {
-  if (!updatedRange) return null;
-  const match = updatedRange.match(/![A-Z]+(\d+)(?::[A-Z]+\d+)?$/);
-  if (!match) return null;
-  const row = Number.parseInt(match[1], 10);
-  return Number.isSafeInteger(row) && row >= 1 ? row : null;
-}
-
-export async function appendSheetRow(
-  token: string,
-  spreadsheetId: string,
-  sheetName: string,
-  rowValues: (string | number)[],
-): Promise<{ updatedRange: string | null; rowNumber: number | null }> {
-  const a1 = encodeURIComponent(`${quoteSheetName(sheetName)}!A1`);
-  const url = `${SHEETS_API_BASE}/${spreadsheetId}/values/${a1}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
-  const data = await sheetsRequest<{
-    updates?: { updatedRange?: string; updatedRows?: number };
-  }>(token, url, {
-    method: "POST",
-    body: { values: [rowValues] },
-  });
-  const updatedRows = Number(data.updates?.updatedRows ?? 0);
-  if (updatedRows < 1) {
-    throw new SheetError("sheet_append_unconfirmed", 502);
+export async function insertSheetRowBelowHeader(
+  token: string, spreadsheetId: string, sheetGid: number,
+  headerRowIndex: number, rowValues: string[],
+): Promise<number> {
+  if (!Number.isSafeInteger(sheetGid) || sheetGid < 0 ||
+      !Number.isSafeInteger(headerRowIndex) || headerRowIndex < 0 || !rowValues.length ||
+      rowValues.some(value => /[\t\r\n]/.test(value))) {
+    throw new SheetError("sheet_insert_invalid", 400);
   }
-  const updatedRange = data.updates?.updatedRange ?? null;
-  return {
-    updatedRange,
-    rowNumber: parseUpdatedRowNumber(updatedRange ?? undefined),
-  };
+  const rowIndex = headerRowIndex + 1;
+  const data = rowValues.map(value => /^-\d+(?:[.,]\d+)*$/.test(value.trim())
+    ? value.trim() : String(sanitizeSheetCell(value))).join("\t");
+  const result = await sheetsRequest<{ replies?: unknown[] }>(
+    token, `${SHEETS_API_BASE}/${spreadsheetId}:batchUpdate`,
+    { method: "POST", body: { requests: [
+      { insertDimension: { range: { sheetId: sheetGid, dimension: "ROWS",
+        startIndex: rowIndex, endIndex: rowIndex + 1 }, inheritFromBefore: false } },
+      { pasteData: { coordinate: { sheetId: sheetGid, rowIndex, columnIndex: 0 },
+        data, type: "PASTE_VALUES", delimiter: "\t" } },
+    ] } },
+  );
+  if (result.replies?.length !== 2) throw new SheetError("sheet_insert_unconfirmed", 502);
+  return rowIndex + 1;
 }
 
 export async function updateSheetCell(
@@ -116,6 +108,32 @@ export async function updateSheetCell(
   if (Number(data.updatedCells ?? 0) < 1) {
     throw new SheetError("sheet_update_unconfirmed", 502);
   }
+}
+
+export async function updateSheetCells(
+  token: string, spreadsheetId: string, sheetName: string,
+  rowNumber: number, changes: { columnIndex: number; value: string }[],
+) {
+  const data = changes.map(change => ({
+    range: `${quoteSheetName(sheetName)}!${colIndexToLetter(change.columnIndex)}${rowNumber}`,
+    values: [[sanitizeSheetCell(change.value)]],
+  }));
+  const result = await sheetsRequest<{ totalUpdatedCells?: number }>(
+    token, `${SHEETS_API_BASE}/${spreadsheetId}/values:batchUpdate`,
+    { method: "POST", body: { valueInputOption: "USER_ENTERED", data } },
+  );
+  if (result.totalUpdatedCells !== changes.length) throw new SheetError("sheet_update_unconfirmed", 502);
+}
+
+export async function deleteSheetRow(
+  token: string, spreadsheetId: string, sheetGid: number, rowNumber: number,
+) {
+  await sheetsRequest(
+    token, `${SHEETS_API_BASE}/${spreadsheetId}:batchUpdate`,
+    { method: "POST", body: { requests: [{ deleteDimension: { range: {
+      sheetId: sheetGid, dimension: "ROWS", startIndex: rowNumber - 1, endIndex: rowNumber,
+    } } }] } },
+  );
 }
 
 export async function findBookingRowNumber(

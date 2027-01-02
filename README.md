@@ -39,10 +39,18 @@ Untuk branding OAuth publik, isi `NEXT_PUBLIC_SUPPORT_EMAIL` dengan alamat dukun
 
 ### Koneksi bot Telegram
 
+#### Mengelola spreadsheet lewat chat owner
+
+Setelah bot aktif, tautkan akun Telegram pribadi melalui **Akses Owner melalui Telegram (/admin)** di halaman integrasi. Akun yang terverifikasi dapat menanyakan isi seluruh tab yang disetujui serta meminta penambahan, perubahan, atau penghapusan satu baris. Contoh: `Tambahkan pengeluaran listrik Rp150.000 tanggal 5 Januari ke tab Pengeluaran` atau `Ubah status pesanan dengan kode ABC-123 menjadi selesai`.
+
+AI hanya menyusun usulan berdasarkan nama tab dan kolom pada struktur yang disetujui. Saat menambah data, server menyisipkan satu baris tepat di bawah header sehingga baris lama bergeser turun. Booking baru dari pelanggan Telegram menggunakan aturan posisi baris yang sama. Jika tab memiliki kolom ID, server membuat ID otomatis mengikuti pola ID yang seragam (angka atau awalan dengan angka); bila tidak ada pola, dipakai UUID. ID baru ditampilkan dalam pratinjau. Server memeriksa kolom dan baris target, lalu mengirim pratinjau ke chat owner. Balas **YA** untuk menyimpan atau **TIDAK** untuk membatalkan dalam 10 menit. Pesan lain membatalkan usulan yang tertunda. Ubah/hapus memerlukan nilai identitas yang cocok dengan tepat satu baris; kolom rumus dan ID utama tidak dapat diubah. Booking yang dicatat mesin BPAI tetap diputuskan melalui tombol **Setujui/Tolak** agar MySQL dan Sheet sinkron. Rencana perubahan disimpan terenkripsi di MySQL dan setelah konfirmasi struktur serta isi baris diperiksa ulang. Jika respons Google Sheets tidak jelas, periksa baris langsung di Sheet sebelum mengulang.
+
+Fitur ini menambah tabel `telegram_owner_sheet_changes`. Setelah mengambil perubahan, jalankan `npm.cmd run db:deploy` dan `npm.cmd run db:generate`, lalu mulai ulang web dan AI Service.
+
 1. Buka [@BotFather](https://t.me/BotFather), kirim `/newbot`, isi nama dan username unik berakhiran `bot`, lalu salin token yang diberikan.
 2. Buka `/integrations/telegram`, tempel token, dan pilih **Verifikasi dan hubungkan**. Server memanggil Telegram `getMe`, lalu menampilkan identitas bot yang sebenarnya. Token disimpan terenkripsi di `.bpai-private`, terikat pada workspace, dan tidak dikirim kembali ke browser. Tidak perlu menambahkan token ke `.env`.
 3. Untuk menerima pesan, siapkan URL HTTPS publik (misalnya tunnel untuk demo), isi `APP_URL` dengan URL tersebut, daftarkan callback Google `APP_URL/api/auth/callback/google` di Google Cloud, lalu mulai ulang aplikasi dan login melalui URL publik. Di halaman Telegram pilih **Aktifkan penerimaan pesan**. BPAI memasang webhook dengan secret Telegram dan perintah `/start`, `/layanan`, `/harga`, `/tersedia`. Jika URL tunnel berubah, nonaktifkan lalu aktifkan kembali webhook dengan `APP_URL` baru.
-4. Uji lewat chat pribadi bot. Pertanyaan layanan, harga, dan ketersediaan diteruskan ke AI Agent yang membaca Sheet aktif. Pesan Telegram diproses tanpa menulis ke Sheet; `/booking` memberi tahu pelanggan bahwa pencatatan otomatis belum aktif. Gunakan **Nonaktifkan penerimaan pesan** untuk menghentikan webhook, atau **Putuskan koneksi** untuk menghapus token dari BPAI.
+4. Uji lewat chat pribadi bot. Pertanyaan layanan, harga, dan ketersediaan diteruskan ke AI Agent yang membaca Sheet aktif. Owner yang sudah ditautkan melalui `/admin` dapat meminta perubahan data dengan pratinjau dan konfirmasi. Gunakan **Nonaktifkan penerimaan pesan** untuk menghentikan webhook, atau **Putuskan koneksi** untuk menghapus token dari BPAI.
 
 Jalankan `npm.cmd run db:deploy` dan `npm.cmd run db:generate` setelah mengambil perubahan ini. Produksi memerlukan `GOOGLE_TOKEN_ENCRYPTION_KEY` 32 byte Base64 dan penyimpanan privat persisten untuk berkas token Telegram maupun Google.
 

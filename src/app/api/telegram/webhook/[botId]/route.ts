@@ -23,6 +23,7 @@ import {
   verifyOwnerPairingCode,
   type VerifyPairingResult,
 } from "@/lib/server/telegram-owner";
+import { cancelPendingOwnerSheetChange, handleOwnerSheetConfirmation, OwnerSheetError, prepareOwnerSheetChange } from "@/lib/server/telegram-owner-sheet";
 
 type TelegramUpdate = {
   update_id?: number;
@@ -352,15 +353,34 @@ export async function POST(request: Request, context: { params: Promise<{ botId:
         fromUserId && (await isVerifiedOwner(connection.workspaceId, fromUserId))
           ? "owner"
           : "customer";
-
-      const turn = await runTelegramAgentTurn(ctx.sheetsOwner, {
+      const confirmationAnswer = /^(ya|iya|setuju)$/i.test(text) ? "yes"
+        : /^(tidak|batal|batalkan)$/i.test(text) ? "no" : null;
+      const handledConfirmation = callerRole === "owner" && fromUserId && confirmationAnswer
+        ? await handleOwnerSheetConfirmation({ owner: ctx.sheetsOwner, telegramUserId: fromUserId,
+          chatId: BigInt(chatId), answer: confirmationAnswer }) : null;
+      if (handledConfirmation) {
+        answer = handledConfirmation;
+      } else {
+        if (callerRole === "owner" && fromUserId) {
+          await cancelPendingOwnerSheetChange(ctx.sheetsOwner, fromUserId, BigInt(chatId));
+        }
+        const turn = await runTelegramAgentTurn(ctx.sheetsOwner, {
         message: prompt,
         conversationId: `tg-${connection.id.toString()}-${chatId}`,
         history,
         callerRole,
-      });
+        });
 
-      if (
+        if (callerRole === "owner" && fromUserId && turn.action === "tool_call" &&
+          turn.toolCall?.toolName === "manage_worksheet_record") {
+          try {
+            answer = await prepareOwnerSheetChange({ owner: ctx.sheetsOwner, telegramUserId: fromUserId,
+              chatId: BigInt(chatId), proposal: turn.toolCall.arguments });
+          } catch (error) {
+            console.error("[owner-sheet] rencana gagal", error instanceof Error ? error.name : "unknown");
+            answer = error instanceof OwnerSheetError ? error.message : "Rencana perubahan belum dapat dibuat. Periksa koneksi Sheet dan coba lagi.";
+          }
+        } else if (
         callerRole === "customer" &&
         turn.action === "tool_call" &&
         turn.toolCall?.toolName === "create_booking"
@@ -375,10 +395,9 @@ export async function POST(request: Request, context: { params: Promise<{ botId:
           proposed: turn.toolCall.arguments as ProposedBookingInput,
         });
         answer = bookingRes.replyToCustomer;
-      } else {
-        answer =
-          turn.reply ||
-          "Maaf, saya belum dapat memproses pesan Anda saat ini. Silakan ulangi dengan kalimat lain.";
+        } else {
+          answer = turn.reply || "Maaf, saya belum dapat memproses pesan Anda saat ini. Silakan ulangi dengan kalimat lain.";
+        }
       }
     }
 

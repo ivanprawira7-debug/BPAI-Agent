@@ -177,6 +177,25 @@ model TelegramChatMessage {
   @@map("telegram_chat_messages")
 }
 
+/// Rencana perubahan Sheet dari owner Telegram; hanya dieksekusi setelah konfirmasi eksplisit.
+model TelegramOwnerSheetChange {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId    BigInt    @map("workspace_id") @db.UnsignedBigInt
+  telegramUserId BigInt    @map("telegram_user_id") @db.UnsignedBigInt
+  chatId         BigInt    @map("chat_id")
+  spreadsheetId  BigInt    @map("spreadsheet_id") @db.UnsignedBigInt
+  schemaVersionId BigInt   @map("schema_version_id") @db.UnsignedBigInt
+  planEncrypted  Bytes     @map("plan_encrypted") @db.MediumBlob
+  status         String    @default("pending") @db.VarChar(20)
+  expiresAt      DateTime  @map("expires_at") @db.DateTime(3)
+  completedAt    DateTime? @map("completed_at") @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([workspaceId, telegramUserId, chatId, status, expiresAt], map: "owner_sheet_change_pending_idx")
+  @@map("telegram_owner_sheet_changes")
+}
+
 /// Kode sekali pakai dari dashboard untuk mengaitkan akun Telegram owner lewat /admin atau deep link.
 model TelegramOwnerCode {
   id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt

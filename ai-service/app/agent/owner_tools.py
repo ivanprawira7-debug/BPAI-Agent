@@ -23,6 +23,7 @@ OWNER_ONLY_TOOL_NAMES = frozenset(
         "inspect_spreadsheet_structure",
         "query_worksheet_records",
         "query_cross_table_summary",
+        "manage_worksheet_record",
     }
 )
 
@@ -57,6 +58,42 @@ def build_owner_tools(schema_overview: dict[str, Any] | None) -> list[ToolDefini
     tab_hint = ", ".join(tab_names) if tab_names else "semua tab yang disetujui"
 
     return [
+        ToolDefinition(
+            tool_name="manage_worksheet_record",
+            action_type="write",
+            description=(
+                "Khusus owner terverifikasi: siapkan penambahan, perubahan, atau penghapusan satu baris "
+                f"pada tab spreadsheet yang disetujui ({tab_hint}). Sebutkan nama kolom persis sesuai struktur. "
+                "Untuk ubah/hapus, wajib sertakan kolom dan nilai pencarian yang menunjuk tepat satu baris. "
+                "Untuk tambah, jangan tentukan ID: server membuat ID otomatis dan menyisipkan baris tepat di bawah header. "
+                "Tool ini hanya mengusulkan perubahan; server menampilkan pratinjau dan meminta konfirmasi owner sebelum menulis."
+            ),
+            ui_summary="Siapkan perubahan data spreadsheet untuk konfirmasi owner",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "operation": {"type": "string", "enum": ["create", "update", "delete"]},
+                    "sheet_name": {"type": "string", "description": "Nama tab persis seperti struktur yang disetujui."},
+                    "lookup_column": {"type": "string", "description": "Kolom identitas baris untuk ubah/hapus."},
+                    "lookup_value": {"type": "string", "description": "Nilai identitas baris yang unik untuk ubah/hapus."},
+                    "changes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "column": {"type": "string"},
+                                "value": {"type": "string"},
+                            },
+                            "required": ["column", "value"],
+                        },
+                        "description": "Pasangan kolom dan nilai baru; wajib untuk tambah/ubah, kosong untuk hapus.",
+                    },
+                },
+                "required": ["operation", "sheet_name"],
+            },
+            requires_confirmation=False,
+            sheet_binding={},
+        ),
         ToolDefinition(
             tool_name="inspect_spreadsheet_structure",
             action_type="read",

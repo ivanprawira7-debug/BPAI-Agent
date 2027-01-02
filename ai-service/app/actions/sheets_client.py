@@ -149,6 +149,37 @@ class GoogleSheetsClient:
             )
         return updates
 
+    async def insert_row_below_header(
+        self,
+        spreadsheet_id: str,
+        sheet_id: int,
+        header_row_index: int,
+        row_values: list[Any],
+    ) -> dict[str, Any]:
+        """Sisipkan satu baris tepat di bawah header dan isi nilainya dalam satu batch."""
+        if sheet_id < 0 or header_row_index < 0 or not row_values:
+            raise GoogleSheetsAPIError("Posisi baris atau tab tidak valid.")
+        cells = [str(value if value is not None else "") for value in row_values]
+        if any("\t" in value or "\n" in value or "\r" in value for value in cells):
+            raise GoogleSheetsAPIError("Nilai sel tidak boleh memuat tab atau baris baru.")
+        row_index = header_row_index + 1
+        data = await self._request(
+            "POST",
+            f"{SHEETS_API_BASE}/{spreadsheet_id}:batchUpdate",
+            json_body={"requests": [
+                {"insertDimension": {"range": {
+                    "sheetId": sheet_id, "dimension": "ROWS",
+                    "startIndex": row_index, "endIndex": row_index + 1,
+                }, "inheritFromBefore": False}},
+                {"pasteData": {"coordinate": {
+                    "sheetId": sheet_id, "rowIndex": row_index, "columnIndex": 0,
+                }, "data": "\t".join(cells), "type": "PASTE_VALUES", "delimiter": "\t"}},
+            ]},
+        )
+        if len(data.get("replies") or []) != 2:
+            raise GoogleSheetsAPIError("Penyisipan baris belum terkonfirmasi.")
+        return {"rowNumber": row_index + 1}
+
     async def update_cell(
         self,
         spreadsheet_id: str,
