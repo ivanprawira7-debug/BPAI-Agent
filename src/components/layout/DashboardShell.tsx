@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -160,22 +160,29 @@ function SidebarBody({ pathname, onNavigate }: SidebarBodyProps) {
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex min-h-[44px] items-center gap-3 rounded-[10px] px-2.5 text-sm transition-colors",
+                        "relative flex min-h-[44px] items-center gap-3 rounded-[10px] px-2.5 text-sm transition-colors",
                         active
-                          ? "bg-[#E8F2FF] font-semibold text-[#0066D6]"
+                          ? "font-semibold text-[#0066D6]"
                           : "font-medium text-[#1D1D1F] hover:bg-[#E5E5EA]/70"
                       )}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="sidebar-active-pill"
+                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-[10px] bg-[#E8F2FF]"
+                        />
+                      )}
                       <Icon
                         size={20}
                         weight={active ? "fill" : "regular"}
                         aria-hidden={true}
                         className={cn(
-                          "shrink-0",
+                          "relative z-10 shrink-0",
                           active ? "text-[#007AFF]" : "text-[#6E6E73]"
                         )}
                       />
-                      <span className="truncate">{item.label}</span>
+                      <span className="relative z-10 truncate">{item.label}</span>
                     </Link>
                   </li>
                 );
@@ -198,22 +205,29 @@ function SidebarBody({ pathname, onNavigate }: SidebarBodyProps) {
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex min-h-[44px] items-center gap-3 rounded-[10px] px-2.5 text-sm transition-colors",
+                        "relative flex min-h-[44px] items-center gap-3 rounded-[10px] px-2.5 text-sm transition-colors",
                         active
-                          ? "bg-[#E8F2FF] font-semibold text-[#0066D6]"
+                          ? "font-semibold text-[#0066D6]"
                           : "font-medium text-[#1D1D1F] hover:bg-[#E5E5EA]/70"
                       )}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="sidebar-active-pill"
+                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-[10px] bg-[#E8F2FF]"
+                        />
+                      )}
                       <Icon
                         size={20}
                         weight={active ? "fill" : "regular"}
                         aria-hidden={true}
                         className={cn(
-                          "shrink-0",
+                          "relative z-10 shrink-0",
                           active ? "text-[#007AFF]" : "text-[#6E6E73]"
                         )}
                       />
-                      <span className="truncate">{item.label}</span>
+                      <span className="relative z-10 truncate">{item.label}</span>
                     </Link>
                   </li>
                 );
@@ -620,7 +634,19 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main className="flex-1 px-4 py-6 sm:px-6">
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.22,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
+            {children}
+          </motion.div>
+        </main>
       </div>
       <LogoutConfirmation open={logoutOpen} onClose={() => setLogoutOpen(false)} />
     </div>

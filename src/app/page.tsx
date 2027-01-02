@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { LandingHero } from "@/components/landing/LandingHero";
+import { LandingMotionWrapper } from "@/components/landing/LandingMotionWrapper";
 import { LandingSections } from "@/components/landing/LandingSections";
 
 const loginErrors: Record<string, string> = {
@@ -25,8 +26,10 @@ export default function HomePage({ searchParams }: { searchParams: Promise<{ err
   return (
     <main className="min-h-screen bg-[#FFFFFF] text-[#1D1D1F]">
       <Suspense fallback={null}><LoginError searchParams={searchParams} /></Suspense>
-      <LandingHero />
-      <LandingSections />
+      <LandingMotionWrapper>
+        <LandingHero />
+        <LandingSections />
+      </LandingMotionWrapper>
     </main>
   );
 }

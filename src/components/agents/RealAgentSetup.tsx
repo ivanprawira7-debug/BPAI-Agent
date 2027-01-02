@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   ChatCircleDots,
   CheckCircle,
@@ -177,6 +178,8 @@ export function RealAgentSetup() {
           JSON.stringify({ name, tone, greeting, instructions, capabilities })
         );
         setSaved(true);
+      toast.success("Konfigurasi AI Agent berhasil disimpan.");
+        toast.success("Draf konfigurasi agen tersimpan di browser.");
         return;
       }
       const response = await fetch("/api/agent", {
@@ -194,6 +197,7 @@ export function RealAgentSetup() {
       if (!response.ok) throw new Error(data.error);
       setSetup(data);
       setSaved(true);
+      toast.success("Konfigurasi AI Agent berhasil disimpan.");
       localStorage.removeItem(draftKey);
       router.refresh();
     } catch (e) {

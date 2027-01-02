@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { AppToaster } from "@/components/ui/AppToaster";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -30,10 +31,11 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${plusJakartaSans.variable} ${ibmPlexMono.variable} h-full`}
+      className={`${plusJakartaSans.variable} ${ibmPlexMono.variable} scroll-smooth`}
     >
       <body className="min-h-full bg-[#FFFFFF] text-[#1D1D1F] antialiased">
         {children}
+        <AppToaster />
       </body>
     </html>
   );

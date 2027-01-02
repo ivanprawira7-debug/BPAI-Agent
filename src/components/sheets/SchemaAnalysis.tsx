@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   ArrowsClockwise,
   CheckCircle,
@@ -183,7 +184,11 @@ export function SchemaAnalysis({
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setState(data);
-      if (method === "POST") router.refresh();
+      if (method === "POST") {
+        router.refresh();
+        const action = (body as { action?: string }).action;
+        toast.success(action === "approve" ? "Struktur data disetujui." : "Analisis struktur spreadsheet selesai.");
+      }
     } catch (e) {
       setError(
         messages[e instanceof Error ? e.message : ""] ?? messages.failed

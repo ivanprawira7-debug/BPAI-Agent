@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowSquareOut,
@@ -146,6 +147,7 @@ export default function TelegramIntegrationPage() {
       if (!response.ok || !data.bot)
         throw new Error(messages[data.error || ""] || "Koneksi gagal. Coba lagi.");
       setBot(data.bot);
+      toast.success(`Bot @${data.bot.username} berhasil terhubung.`);
       setToken("");
       router.refresh();
     } catch (e) {
@@ -202,6 +204,7 @@ export default function TelegramIntegrationPage() {
     try {
       await navigator.clipboard.writeText(telegramUrl);
       setCopied(true);
+      toast.success("Tautan bot Telegram disalin.");
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
       setError("Tautan belum dapat disalin. Salin alamat yang tampil secara manual.");
@@ -254,6 +257,7 @@ export default function TelegramIntegrationPage() {
     try {
       await navigator.clipboard.writeText(`/admin ${pairing.code}`);
       setCopiedCode(true);
+      toast.success("Perintah /admin disalin.");
       window.setTimeout(() => setCopiedCode(false), 2500);
     } catch {
       setError("Kode pairing belum dapat disalin. Salin secara manual.");
