@@ -3,7 +3,16 @@
 import { Suspense, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { FileXls, GoogleLogo, Table } from "@phosphor-icons/react";
+import {
+  ArrowSquareOut,
+  CircleNotch,
+  FileXls,
+  GoogleLogo,
+  Table,
+  WarningCircle,
+  X,
+  XCircle,
+} from "@phosphor-icons/react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { SheetPreview } from "@/components/sheets/SheetPreview";
 import { Badge } from "@/components/ui/Badge";
@@ -21,6 +30,7 @@ function SheetsPanel() {
   const { email, connected, file } = sheetsSource;
   const [selected, setSelected] = useState<SpreadsheetPreview>();
   const [busy, setBusy] = useState<"picker" | "read" | "unlink" | null>(null);
+  const [disconnectModalOpen, setDisconnectModalOpen] = useState(false);
   const [refreshing, transition] = useTransition();
   const [error, setError] = useState(() => {
     const reason = query.get("error");
@@ -48,6 +58,15 @@ function SheetsPanel() {
   }, [query]);
 
   useEffect(() => () => { closePicker.current?.(); }, []);
+
+  useEffect(() => {
+    if (!disconnectModalOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setDisconnectModalOpen(false);
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [disconnectModalOpen]);
 
   function refreshSource() {
     transition(() => router.refresh());
@@ -86,7 +105,7 @@ function SheetsPanel() {
   }
 
   async function disconnect() {
-    if (!window.confirm("Putuskan akses BPAI ke spreadsheet ini? File asli tetap tersimpan di Google Drive.")) return;
+    setDisconnectModalOpen(false);
     setBusy("unlink");
     setError("");
     try {
@@ -105,75 +124,221 @@ function SheetsPanel() {
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-xs font-semibold tracking-wider text-[#0066D6] uppercase">Langkah 1 dari 4</p>
-          <h2 className="mt-1 text-xl font-bold tracking-tight text-[#1D1D1F]">Hubungkan Google Sheets Operasional</h2>
-          <p className="mt-1 text-sm text-[#6E6E73]">Pilih file usaha Anda untuk memeriksa nama tab dan header kolom.</p>
+          <p className="font-mono text-xs font-semibold tracking-wider text-[#0066D6] uppercase">
+            Langkah 1 dari 4
+          </p>
+          <h2 className="mt-1 text-xl font-bold tracking-tight text-[#1D1D1F]">
+            Hubungkan Google Sheets Operasional
+          </h2>
+          <p className="mt-1 text-sm text-[#6E6E73]">
+            Pilih file usaha Anda untuk memeriksa nama tab dan header kolom.
+          </p>
         </div>
-        {current && <Badge variant="success">Spreadsheet terhubung</Badge>}
+        {current && <Badge variant="success">Spreadsheet Terhubung</Badge>}
       </div>
 
-      {error && <div role="alert" className="rounded-xl border border-[#F9C9C5] bg-[#FFF1F0] p-4 text-sm text-[#B42318]">{error}</div>}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-[12px] border border-[#F5C6C6] bg-[#FCECEC] px-4 py-3 text-sm font-medium text-[#C81E1E]"
+        >
+          <XCircle
+            size={18}
+            weight="fill"
+            aria-hidden="true"
+            className="mt-0.5 shrink-0"
+          />
+          <span>{error}</span>
+        </div>
+      )}
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F2FF] text-[#007AFF]">
-              <GoogleLogo size={22} weight="bold" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#E8F2FF] text-[#007AFF]">
+              <GoogleLogo size={22} weight="bold" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-base font-semibold">Akun Google pemilik</h3>
-              <p className="break-all text-sm text-[#6E6E73]">{email}</p>
+              <h3 className="text-base font-semibold text-[#1D1D1F]">
+                Akun Google Pemilik
+              </h3>
+              <p className="break-all font-mono text-xs text-[#6E6E73]">
+                {email}
+              </p>
             </div>
           </div>
-          {connected && <Badge variant="success">Izin aktif</Badge>}
+          {connected && <Badge variant="success">Izin Aktif</Badge>}
         </div>
+
         <p className="mt-4 text-sm leading-relaxed text-[#6E6E73]">
           {connected
             ? "Akun ini sama dengan yang Anda gunakan untuk masuk. Anda bisa mengganti file tanpa keluar."
             : "Lanjutkan dengan akun di atas. Google akan meminta izin untuk file yang Anda pilih atau buat melalui aplikasi ini."}
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
+
+        <div className="mt-4 flex flex-wrap gap-2.5">
           <form action="/api/sheets/connect" method="post">
-            <Button type="submit" variant={connected ? "secondary" : "primary"} disabled={disabled}
-              leftIcon={<GoogleLogo size={18} weight="bold" />}>
+            <Button
+              type="submit"
+              variant={connected ? "secondary" : "primary"}
+              disabled={disabled}
+              leftIcon={<GoogleLogo size={18} weight="bold" />}
+            >
               {connected ? "Perbarui Izin" : "Hubungkan Google Sheets"}
             </Button>
           </form>
-          {connected && <Button variant="ghost" loading={busy === "unlink"} disabled={disabled} onClick={disconnect}>
-            Putuskan Koneksi
-          </Button>}
+          {connected && (
+            <Button
+              type="button"
+              variant="ghost"
+              loading={busy === "unlink"}
+              disabled={disabled}
+              onClick={() => setDisconnectModalOpen(true)}
+              className="text-[#C81E1E] hover:bg-[#FCECEC]"
+            >
+              Putuskan Koneksi
+            </Button>
+          )}
         </div>
       </Card>
 
-      <Card className="flex flex-col justify-between border-[#94BEED]">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <FileXls size={22} weight="duotone" className="text-[#1B7A32]" />
-              <CardTitle>{current ? "Spreadsheet aktif" : "Pilih dari Google Drive"}</CardTitle>
-            </div>
-            <CardDescription>
-              {current ? "File ini akan dibuka kembali saat Anda masuk." : "Gunakan spreadsheet yang sudah Anda pakai untuk kegiatan usaha."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {current && <a className="mb-4 block break-all text-sm font-semibold text-[#0066D6] hover:underline"
-              href={"https://docs.google.com/spreadsheets/d/" + current.id + "/edit"} target="_blank" rel="noopener noreferrer">
-              {current.title} ↗
-            </a>}
-            <Button variant="primary" disabled={!connected || disabled} loading={busy === "picker" || busy === "read"}
-              onClick={openPicker} leftIcon={<Table size={18} weight="bold" />}>
-              {busy === "read" ? "Membaca header…" : current ? "Ganti Spreadsheet" : "Pilih Google Sheets"}
+      <Card className="flex flex-col justify-between border-[#C7DFFF]">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <FileXls
+              size={22}
+              weight="duotone"
+              aria-hidden="true"
+              className="text-[#1B7A32]"
+            />
+            <CardTitle>
+              {current ? "Spreadsheet Aktif" : "Pilih dari Google Drive"}
+            </CardTitle>
+          </div>
+          <CardDescription>
+            {current
+              ? "File ini akan dibuka kembali otomatis saat Anda masuk."
+              : "Gunakan spreadsheet yang sudah Anda pakai untuk kegiatan usaha."}
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          {current && (
+            <a
+              className="mb-4 inline-flex items-center gap-1.5 break-all rounded-[10px] border border-[#E5E5EA] bg-[#F5F5F7] px-3.5 py-2.5 text-sm font-semibold text-[#0066D6] transition-colors hover:bg-[#E8F2FF]"
+              href={"https://docs.google.com/spreadsheets/d/" + current.id + "/edit"}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{current.title}</span>
+              <ArrowSquareOut size={16} weight="bold" aria-hidden="true" className="shrink-0" />
+            </a>
+          )}
+          <div>
+            <Button
+              variant="primary"
+              disabled={!connected || disabled}
+              loading={busy === "picker" || busy === "read"}
+              onClick={openPicker}
+              leftIcon={<Table size={18} weight="bold" />}
+            >
+              {busy === "read"
+                ? "Membaca header..."
+                : current
+                ? "Ganti Spreadsheet"
+                : "Pilih Google Sheets"}
             </Button>
-            {!connected && <p className="mt-3 text-xs text-[#6E6E73]">Hubungkan akun Google terlebih dahulu.</p>}
-          </CardContent>
+          </div>
+          {!connected && (
+            <p className="mt-3 text-xs text-[#6E6E73]">
+              Hubungkan akun Google terlebih dahulu.
+            </p>
+          )}
+        </CardContent>
       </Card>
-      {current && <>
-        <SheetPreview key={current.id} fileId={current.id} initial={selected} />
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs text-[#6E6E73]">Sinkronisasi ini hanya membaca struktur file.</p>
-          <Link href="/schema/default" className="rounded-[10px] bg-[#0066D6] px-4 py-3 text-sm font-semibold text-white">Tinjau Struktur Data</Link>
+
+      {current && (
+        <>
+          <SheetPreview key={current.id} fileId={current.id} initial={selected} />
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E5E5EA] pt-4">
+            <p className="text-xs text-[#6E6E73]">
+              Sinkronisasi ini hanya membaca struktur tab dan header file.
+            </p>
+            <Link
+              href="/schema/default"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#0066D6] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0052AD]"
+            >
+              Tinjau Struktur Data
+            </Link>
+          </div>
+        </>
+      )}
+
+      {/* Modal Konfirmasi Putuskan Koneksi Google Sheets */}
+      {disconnectModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-disconnect-sheets-title"
+          onClick={() => setDisconnectModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <WarningCircle
+                  size={20}
+                  weight="fill"
+                  aria-hidden="true"
+                  className="text-[#C81E1E]"
+                />
+                <h3
+                  id="modal-disconnect-sheets-title"
+                  className="text-lg font-bold text-[#1D1D1F]"
+                >
+                  Putuskan Koneksi Google Sheets?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDisconnectModalOpen(false)}
+                aria-label="Tutup modal konfirmasi"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[#6E6E73] hover:bg-[#F5F5F7]"
+              >
+                <X size={18} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
+              Akses BPAI Agent ke spreadsheet ini akan dicabut.{" "}
+              <strong className="font-semibold text-[#1D1D1F]">
+                File asli Anda di Google Drive tetap aman dan tidak ikut terhapus.
+              </strong>
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setDisconnectModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                loading={busy === "unlink"}
+                onClick={() => void disconnect()}
+              >
+                Ya, Putuskan Koneksi
+              </Button>
+            </div>
+          </div>
         </div>
-      </>}
+      )}
     </div>
   );
 }
@@ -181,7 +346,26 @@ function SheetsPanel() {
 export default function GoogleSheetsIntegrationPage() {
   return (
     <DashboardShell title="Google Sheets">
-      <Suspense fallback={<p role="status">Memuat koneksi Google…</p>}>
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-5xl">
+            <Card>
+              <div
+                role="status"
+                className="flex items-center gap-3 py-4 text-sm text-[#6E6E73]"
+              >
+                <CircleNotch
+                  size={20}
+                  weight="bold"
+                  aria-hidden="true"
+                  className="animate-spin text-[#007AFF]"
+                />
+                <span>Memuat status koneksi Google Sheets...</span>
+              </div>
+            </Card>
+          </div>
+        }
+      >
         <SheetsPanel />
       </Suspense>
     </DashboardShell>
