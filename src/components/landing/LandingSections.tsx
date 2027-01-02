@@ -2,16 +2,11 @@
 
 import React from "react";
 import {
-  CalendarCheck,
-  Camera,
   ChatCircleDots,
-  Database,
-  FileXls,
-  GameController,
-  GitBranch,
-  LockSimple,
+  CheckCircle,
+  Columns,
+  Key,
   PaperPlaneTilt,
-  Scissors,
   ShieldCheck,
   SlidersHorizontal,
   Table,
@@ -22,50 +17,57 @@ const CORE_FEATURES = [
   {
     title: "Koneksi Google Sheets OAuth",
     description:
-      "Tautkan file spreadsheet operasional usaha Anda langsung dari akun Google tanpa memindahkan data ke database baru.",
-    icon: FileXls,
+      "Pilih file spreadsheet yang sudah ada atau salin template Rental PS langsung ke Google Drive.",
+    icon: Table,
     highlighted: true,
   },
   {
-    title: "Deteksi Skema & Relasi",
+    title: "Deteksi Struktur Otomatis",
     description:
-      "Membaca tab Data_PS, Pelanggan, dan Penyewaan beserta relasi foreign key untuk memastikan data tetap konsisten.",
-    icon: GitBranch,
+      "Membaca nama tab, tipe kolom, dan relasi antar-tabel seperti unit_id secara otomatis.",
+    icon: Columns,
     highlighted: false,
   },
   {
-    title: "Validasi Ketersediaan Unit",
+    title: "Persetujuan Pemetaan Kolom",
     description:
-      "Bot mengecek tab unit dan jadwal aktif sebelum menawarkan slot waktu agar tidak terjadi bentrok booking.",
-    icon: CalendarCheck,
+      "Pemilik usaha memeriksa dan menyetujui struktur data sebelum bot diizinkan bekerja.",
+    icon: CheckCircle,
     highlighted: false,
   },
   {
-    title: "Pencatatan Booking Otomatis",
+    title: "Aturan & Gaya Bahasa Bot",
     description:
-      "Setiap konfirmasi pelanggan di Telegram langsung ditulis menjadi baris transaksi baru di tab Penyewaan.",
-    icon: Table,
-    highlighted: false,
-  },
-  {
-    title: "Aturan Operasional Usaha",
-    description:
-      "Atur jam buka, durasi minimum, gaya bahasa, dan daftar tarif agar jawaban AI Agent sesuai kebijakan toko.",
+      "Atur jam operasional, syarat booking, serta nada bicara ramah, formal, atau singkat.",
     icon: SlidersHorizontal,
     highlighted: false,
   },
   {
-    title: "Simulasi Chat & Tool-Call",
+    title: "Simulasi Chat Real-Time",
     description:
-      "Uji percakapan booking sebelum bot tayang dan pantau argumen pemanggilan fungsi secara transparan.",
+      "Uji percakapan pelanggan dan pantau baris baru Google Sheets sebelum publikasi.",
     icon: ChatCircleDots,
     highlighted: false,
   },
   {
-    title: "Integrasi Telegram BotFather",
+    title: "Integrasi Telegram @BotFather",
     description:
-      "Hubungkan token BotFather dalam hitungan menit dengan webhook otomatis dan tombol publikasi satu klik.",
+      "Tempel token bot, verifikasi webhook secara otomatis, dan aktifkan dalam satu klik.",
     icon: PaperPlaneTilt,
+    highlighted: false,
+  },
+  {
+    title: "API Keys Terpisah",
+    description:
+      "Buat dan cabut token biz_live untuk menghubungkan AI Agent ke aplikasi tambahan.",
+    icon: Key,
+    highlighted: false,
+  },
+  {
+    title: "Data Asli Tetap Aman",
+    description:
+      "Uji coba berjalan terpisah dan file spreadsheet aslimu tetap berada di Google Drive.",
+    icon: ShieldCheck,
     highlighted: false,
   },
 ];
@@ -73,124 +75,115 @@ const CORE_FEATURES = [
 const FOUR_STEPS = [
   {
     step: "01",
-    title: "Hubungkan Google Sheets",
-    description:
-      "Pilih spreadsheet operasional usaha Anda agar BPAI Agent dapat membaca daftar unit, pelanggan, dan transaksi.",
+    title: "Hubungkan Sheets",
+    description: "Sambungkan file Google Sheets usahamu lewat izin OAuth resmi.",
+    active: true,
   },
   {
     step: "02",
-    title: "Review Struktur Data",
-    description:
-      "Periksa kolom kunci dan relasi antar tab lalu setujui skema sebelum bot diizinkan menulis baris baru.",
+    title: "Review Struktur",
+    description: "Periksa dan setujui tipe kolom serta relasi antar-sheet.",
+    active: false,
   },
   {
     step: "03",
-    title: "Atur Aturan AI Agent",
-    description:
-      "Tetapkan jam operasional, aturan durasi, dan sapaan pelanggan lalu uji langsung lewat Simulasi Chat.",
+    title: "Atur AI Agent",
+    description: "Tentukan jam buka, gaya bahasa, dan uji di Simulasi Chat.",
+    active: false,
   },
   {
     step: "04",
-    title: "Hubungkan Telegram Bot",
-    description:
-      "Masukkan token BotFather dan publikasikan bot agar pelanggan dapat melakukan booking otomatis.",
+    title: "Publikasikan Telegram",
+    description: "Pasang token @BotFather dan aktifkan bot ke pelanggan.",
+    active: false,
   },
 ];
 
 const UMKM_FITS = [
   {
     title: "Rental PlayStation",
-    detail: "Cek unit PS4/PS5 kosong, tarif per jam, dan catat durasi sewa otomatis.",
-    icon: GameController,
+    detail: "Cek unit kosong dan catat durasi main.",
   },
   {
     title: "Sewa Lapangan",
-    detail: "Kelola slot jam futsal, badminton, atau mini soccer per lapangan tanpa bentrok.",
-    icon: CalendarCheck,
+    detail: "Atur slot jam futsal atau badminton harian.",
   },
   {
     title: "Barbershop & Salon",
-    detail: "Jadwalkan kursi layanan, pilihan kapster, dan pengingat waktu kedatangan.",
-    icon: Scissors,
+    detail: "Jadwalkan antrean kursi dan kapster.",
   },
   {
     title: "Sewa Kamera & Alat",
-    detail: "Pantau ketersediaan bodi kamera, lensa, dan durasi pinjam harian dari satu sheet.",
-    icon: Camera,
-  },
-];
-
-const DATA_CONTROLS = [
-  {
-    title: "Spreadsheet Tetap di Google Drive Anda",
-    description:
-      "Pemilik usaha memegang kendali penuh atas file Google Sheets dan dapat mencabut akses kapan saja.",
-    icon: Database,
-  },
-  {
-    title: "Persetujuan Skema Sebelum Penulisan",
-    description:
-      "Bot tidak menulis ke tab mana pun sebelum struktur kolom dan relasi foreign key Anda setujui.",
-    icon: ShieldCheck,
-  },
-  {
-    title: "Jejak Eksekusi Tercatat per Aksi",
-    description:
-      "Setiap pemanggilan check_availability dan create_booking tercatat di log aktivitas lengkap dengan jam WIB.",
-    icon: LockSimple,
+    detail: "Pantau tanggal ambil dan kembali unit.",
   },
 ];
 
 export function LandingSections() {
   return (
     <>
-      {/* Seksi Fitur Inti (#F5F5F7, id="fitur") */}
-      <section id="fitur" className="bg-[#F5F5F7] py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="font-mono text-xs font-semibold tracking-wider text-[#0066D6] uppercase">
-            FITUR INTI BPAI AGENT
-          </p>
-          <h2 className="mt-2.5 max-w-3xl text-2xl font-bold tracking-tight sm:text-4xl">
-            <span className="text-[#1D1D1F]">Semua alat untuk menjalankan </span>
-            <span className="text-[#0066D6]">bot otomatis </span>
-            <span className="text-[#6E6E73]">dari spreadsheet.</span>
-          </h2>
+      {/* 2. Section Fitur Inti (#F5F5F7 Apple Off-White Backdrop) */}
+      <section id="fitur" className="bg-[#F5F5F7] pb-16 pt-32 lg:pb-24 lg:pt-44">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 lg:px-6">
+          <div className="mx-auto flex max-w-[720px] flex-col gap-2 text-center">
+            <p className="font-mono text-xs font-medium uppercase tracking-widest text-[#0066D6]">
+              FITUR INTI BPAI AGENT
+            </p>
+            <h2 className="text-2xl text-[#1D1D1F] sm:text-3xl lg:text-[36px] lg:leading-tight">
+              <span className="block font-semibold text-[#1D1D1F]">
+                Semua alat untuk menjalankan
+              </span>
+              <span className="block">
+                <span className="font-semibold text-[#0066D6]">bot otomatis </span>
+                <span className="font-normal text-[#6E6E73]">dari spreadsheet.</span>
+              </span>
+            </h2>
+            <p className="mt-1 text-sm text-[#6E6E73]">
+              Dirancang khusus untuk alur kerja harian UMKM berbasis jadwal dan inventaris.
+            </p>
+          </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {CORE_FEATURES.map((feature) => {
               const Icon = feature.icon;
               return (
                 <article
                   key={feature.title}
                   className={cn(
-                    "flex flex-col rounded-[14px] border p-5",
+                    "flex flex-col gap-5 rounded-[14px] p-6",
                     feature.highlighted
-                      ? "border-[#0066D6] bg-[#0066D6] text-[#FFFFFF]"
-                      : "border-[#E5E5EA] bg-[#FFFFFF] text-[#1D1D1F]"
+                      ? "bg-[#0066D6] text-[#FFFFFF]"
+                      : "border border-[#E5E5EA] bg-[#FFFFFF] text-[#1D1D1F]"
                   )}
                 >
                   <div
                     aria-hidden="true"
-                    className={cn(
-                      "flex h-12 w-12 items-center justify-center rounded-full",
+                    style={
                       feature.highlighted
-                        ? "bg-[#FFFFFF]/15 text-[#FFFFFF]"
-                        : "bg-[#E8F2FF] text-[#007AFF]"
+                        ? { backgroundColor: "rgba(255, 255, 255, 0.18)" }
+                        : undefined
+                    }
+                    className={cn(
+                      "flex h-12 w-12 shrink-0 items-center justify-center rounded-full",
+                      feature.highlighted
+                        ? "text-[#FFFFFF]"
+                        : "bg-[#E8F2FF] text-[#0066D6]"
                     )}
                   >
                     <Icon size={24} weight="regular" />
                   </div>
-                  <h3 className="mt-4 text-base font-semibold tracking-tight">
-                    {feature.title}
-                  </h3>
-                  <p
-                    className={cn(
-                      "mt-2 text-sm leading-relaxed",
-                      feature.highlighted ? "text-[#E8F2FF]" : "text-[#6E6E73]"
-                    )}
-                  >
-                    {feature.description}
-                  </p>
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-base font-semibold tracking-tight">
+                      {feature.title}
+                    </h3>
+                    <p
+                      className={cn(
+                        "text-[13px] leading-relaxed",
+                        feature.highlighted ? "text-[#E8F2FF]" : "text-[#6E6E73]"
+                      )}
+                    >
+                      {feature.description}
+                    </p>
+                  </div>
                 </article>
               );
             })}
@@ -198,246 +191,201 @@ export function LandingSections() {
         </div>
       </section>
 
-      {/* Seksi Alur 4 Langkah (#FFFFFF, id="cara-kerja") */}
-      <section id="cara-kerja" className="bg-[#FFFFFF] py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-2xl">
-            <p className="font-mono text-xs font-semibold tracking-wider text-[#0066D6] uppercase">
-              ALUR AKTIVASI 4 LANGKAH
-            </p>
-            <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-[#1D1D1F] sm:text-3xl">
-              Dari spreadsheet biasa hingga bot Telegram aktif.
-            </h2>
-          </div>
-
-          <ol className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 3. Section Alur Kerja & Studi Kasus (#FFFFFF) */}
+      <section id="cara-kerja" className="bg-[#FFFFFF] py-16 lg:py-24">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 lg:px-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {FOUR_STEPS.map((item) => (
-              <li
+              <div
                 key={item.step}
-                className="flex flex-col border-t-2 border-[#E5E5EA] pt-4"
+                className={cn(
+                  "flex flex-col gap-2 pt-4",
+                  item.active
+                    ? "border-t-2 border-[#007AFF]"
+                    : "border-t border-[#E5E5EA]"
+                )}
               >
-                <span className="font-mono text-xs font-semibold text-[#0066D6]">
-                  LANGKAH {item.step}
+                <span
+                  className={cn(
+                    "font-mono text-xs font-medium",
+                    item.active ? "text-[#0066D6]" : "text-[#6E6E73]"
+                  )}
+                >
+                  {item.step}
                 </span>
-                <h3 className="mt-2 text-base font-semibold text-[#1D1D1F]">
+                <h3 className="text-base font-semibold text-[#1D1D1F]">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#6E6E73]">
+                <p className="text-[13px] leading-relaxed text-[#6E6E73]">
                   {item.description}
                 </p>
-              </li>
+              </div>
             ))}
-          </ol>
-        </div>
-      </section>
+          </div>
 
-      {/* Seksi Studi Kasus Rental PS Nusantara & Kecocokan UMKM (#FFFFFF, id="studi-kasus") */}
-      <section
-        id="studi-kasus"
-        className="border-t border-[#E5E5EA] bg-[#FFFFFF] py-16 sm:py-20"
-      >
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-            <div className="rounded-[16px] border border-[#E5E5EA] bg-[#F5F5F7] p-6 lg:col-span-7">
-              <p className="font-mono text-xs font-semibold tracking-wider text-[#0066D6] uppercase">
-                STUDI KASUS OPERASIONAL
-              </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#1D1D1F]">
-                Rental PS Nusantara
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#6E6E73]">
-                Mengelola 4 unit konsol PS5 dan PS4 Pro dengan satu spreadsheet berisi 3 tab yang saling terhubung melalui kunci relasi.
-              </p>
+          <div
+            id="studi-kasus"
+            className="grid grid-cols-1 gap-6 rounded-[16px] bg-[#F5F5F7] p-7 lg:grid-cols-2 lg:p-8"
+          >
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-semibold text-[#1D1D1F]">
+                  Studi Kasus: Rental PS Nusantara
+                </h3>
+                <p className="text-[13px] text-[#6E6E73]">
+                  Tiga tab spreadsheet yang langsung dibaca oleh AI Agent untuk melayani booking pelanggan:
+                </p>
+              </div>
 
-              <div className="mt-5 flex flex-col gap-3">
-                <div className="rounded-[12px] border border-[#E5E5EA] bg-[#FFFFFF] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[#1D1D1F]">
-                      Data_PS
-                    </span>
-                    <span className="font-mono text-xs text-[#6E6E73]">
-                      unit_id, tipe_ps, tarif, status
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#6E6E73]">
-                    Menyimpan daftar unit konsol, tarif per jam, dan status ketersediaan terkini.
-                  </p>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#E5E5EA] bg-[#FFFFFF] px-4 py-3">
+                  <code className="font-mono text-xs font-medium text-[#1D1D1F]">
+                    Data_PS
+                  </code>
+                  <span className="text-[13px] text-[#6E6E73]">
+                    Daftar unit PS4/PS5, tarif per jam, dan status tersedia
+                  </span>
                 </div>
-
-                <div className="rounded-[12px] border border-[#E5E5EA] bg-[#FFFFFF] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[#1D1D1F]">
-                      Pelanggan
-                    </span>
-                    <span className="font-mono text-xs text-[#6E6E73]">
-                      pelanggan_id, nama, nomor_hp, telegram
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#6E6E73]">
-                    Menyimpan nama lengkap, nomor HP aktif, dan username Telegram pelanggan.
-                  </p>
+                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#E5E5EA] bg-[#FFFFFF] px-4 py-3">
+                  <code className="font-mono text-xs font-medium text-[#1D1D1F]">
+                    Pelanggan
+                  </code>
+                  <span className="text-[13px] text-[#6E6E73]">
+                    Nama penyewa, username Telegram, dan nomor HP
+                  </span>
                 </div>
-
-                <div className="rounded-[12px] border border-[#E5E5EA] bg-[#FFFFFF] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[#0066D6]">
-                      Penyewaan
-                    </span>
-                    <span className="font-mono text-xs text-[#6E6E73]">
-                      sewa_id, pelanggan_id, unit_id, durasi_jam, status
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#6E6E73]">
-                    Terhubung ke{" "}
-                    <span className="font-mono text-[#1D1D1F]">Data_PS.unit_id</span> dan{" "}
-                    <span className="font-mono text-[#1D1D1F]">Pelanggan.pelanggan_id</span> untuk mencegah salah input.
-                  </p>
+                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#E5E5EA] bg-[#FFFFFF] px-4 py-3">
+                  <code className="font-mono text-xs font-medium text-[#1D1D1F]">
+                    Penyewaan
+                  </code>
+                  <span className="text-[13px] text-[#6E6E73]">
+                    Jadwal jam sewa, durasi, kode booking, dan status aktif
+                  </span>
                 </div>
               </div>
             </div>
 
-            <div className="lg:col-span-5">
-              <p className="font-mono text-xs font-semibold tracking-wider text-[#6E6E73] uppercase">
-                COCOK UNTUK BERBAGAI UMKM JASA
-              </p>
-              <h3 className="mt-2 text-xl font-bold tracking-tight text-[#1D1D1F]">
-                Satu pola kerja untuk jadwal berbasis unit atau kursi.
-              </h3>
-              <ul className="mt-5 flex flex-col divide-y divide-[#E5E5EA] border-y border-[#E5E5EA]">
-                {UMKM_FITS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <li key={item.title} className="flex items-start gap-3.5 py-4">
-                      <Icon
-                        size={22}
-                        weight="regular"
-                        aria-hidden="true"
-                        className="mt-0.5 shrink-0 text-[#007AFF]"
-                      />
-                      <div>
-                        <p className="text-sm font-semibold text-[#1D1D1F]">
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[#6E6E73]">
-                          {item.detail}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+            <div id="kontrol-data" className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-semibold text-[#1D1D1F]">
+                  Cocok untuk Usaha Berbasis Jadwal
+                </h3>
+                <p className="text-[13px] text-[#6E6E73]">
+                  Struktur yang sama dapat dipakai oleh berbagai UMKM di Indonesia tanpa ubah cara kerja tim:
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {UMKM_FITS.map((item) => (
+                  <div
+                    key={item.title}
+                    className="flex flex-col gap-1 rounded-[12px] border border-[#E5E5EA] bg-[#FFFFFF] p-4"
+                  >
+                    <span className="text-sm font-semibold text-[#1D1D1F]">
+                      {item.title}
+                    </span>
+                    <span className="text-[13px] text-[#6E6E73]">
+                      {item.detail}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Seksi Kontrol Data (id="kontrol-data") */}
-      <section
-        id="kontrol-data"
-        className="border-t border-[#E5E5EA] bg-[#F5F5F7] py-14 sm:py-16"
-      >
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="font-mono text-xs font-semibold tracking-wider text-[#0066D6] uppercase">
-            KONTROL DATA PENUH
-          </p>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#1D1D1F]">
-            Transparan di setiap pembacaan dan penulisan spreadsheet.
-          </h2>
-          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-            {DATA_CONTROLS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-[14px] border border-[#E5E5EA] bg-[#FFFFFF] p-5"
-                >
-                  <Icon
-                    size={22}
-                    weight="regular"
-                    aria-hidden="true"
-                    className="text-[#007AFF]"
-                  />
-                  <h3 className="mt-3 text-base font-semibold text-[#1D1D1F]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#6E6E73]">
-                    {item.description}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* 4. Closing CTA Band & Minimal Footer (#FFFFFF) */}
+      <section className="bg-[#FFFFFF] pb-8">
+        <div className="mx-auto max-w-[1200px] px-4 lg:px-6">
+          <div className="flex flex-col items-center gap-5 rounded-[18px] border-t-4 border-[#007AFF] bg-[#1D1D1F] p-8 text-center text-[#FFFFFF] sm:p-12">
+            <div className="flex max-w-[600px] flex-col gap-2">
+              <h2 className="text-2xl font-semibold text-[#FFFFFF] sm:text-[28px] sm:leading-snug">
+                Siap mencoba dengan spreadsheet usahamu?
+              </h2>
+              <p className="text-sm text-[#AAAAAA]">
+                Buat profil bisnis, hubungkan Google Sheets, dan uji respons bot di Simulasi Chat.
+              </p>
+            </div>
 
-      {/* Closing CTA Band (#1D1D1F) */}
-      <section className="bg-[#1D1D1F] py-14 text-[#FFFFFF] sm:py-16">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6">
-          <div className="max-w-xl">
-            <h2 className="text-2xl font-bold tracking-tight text-[#FFFFFF] sm:text-3xl">
-              Siap ubah Google Sheets usaha Anda menjadi bot booking Telegram?
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#AAAAAA]">
-              Buat workspace baru, hubungkan spreadsheet Anda, dan uji percakapan booking langsung di Simulasi Chat.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="/api/auth/google"
-              className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-5 py-2.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
-            >
-              Mulai Gratis
-            </a>
-            <a
-              href="/api/auth/google"
-              className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] border border-[#FFFFFF]/30 px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#FFFFFF]/10 transition-colors"
-            >
-              Masuk
-            </a>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="/api/auth/google"
+                className="inline-flex h-12 items-center justify-center rounded-[10px] bg-[#FFFFFF] px-5 text-sm font-semibold text-[#1D1D1F] transition-colors hover:bg-[#E8F2FF]"
+              >
+                Buat Akun Sekarang
+              </a>
+              <a
+                href="/api/auth/google"
+                className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#AAAAAA]/40 px-5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#FFFFFF]/10"
+              >
+                Masuk ke Dashboard
+              </a>
+            </div>
           </div>
         </div>
-      </section>
 
-      {/* Footer Minimal (#FFFFFF) */}
-      <footer className="border-t border-[#E5E5EA] bg-[#FFFFFF] py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#1D1D1F] text-[11px] font-bold text-[#FFFFFF]"
+        <footer className="mt-16 border-t border-[#E5E5EA] pt-8">
+          <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 px-4 sm:flex-row lg:px-6">
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[#1D1D1F]"
+              >
+                <span className="h-2 w-2 rounded-[2px] border-2 border-[#FFFFFF]" />
+              </span>
+              <span className="text-sm font-semibold text-[#1D1D1F]">
+                BPAI Agent
+              </span>
+              <span className="text-[13px] text-[#6E6E73]">
+                © 2026 BPAI Agent
+              </span>
+            </div>
+
+            <nav
+              className="flex flex-wrap items-center gap-5"
+              aria-label="Footer"
             >
-              BP
-            </span>
-            <span className="text-sm font-bold text-[#1D1D1F]">BPAI Agent</span>
-            <span className="text-xs text-[#6E6E73]">
-              Platform bot booking Telegram berbasis Google Sheets.
-            </span>
+              <a
+                href="#cara-kerja"
+                className="text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F]"
+              >
+                Cara Kerja
+              </a>
+              <a
+                href="#fitur"
+                className="text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F]"
+              >
+                Fitur
+              </a>
+              <a
+                href="/api/auth/google"
+                className="text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F]"
+              >
+                Masuk
+              </a>
+              <a
+                href="/api/auth/google"
+                className="text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F]"
+              >
+                Daftar
+              </a>
+              <a
+                href="/privacy"
+                className="text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F]"
+              >
+                Kebijakan Privasi
+              </a>
+              <a
+                href="/terms"
+                className="text-[13px] font-medium text-[#6E6E73] hover:text-[#1D1D1F]"
+              >
+                Syarat Layanan
+              </a>
+            </nav>
           </div>
-          <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[#6E6E73]">
-            <a href="#cara-kerja" className="hover:text-[#1D1D1F]">
-              Cara Kerja
-            </a>
-            <a href="#fitur" className="hover:text-[#1D1D1F]">
-              Fitur
-            </a>
-            <a href="#studi-kasus" className="hover:text-[#1D1D1F]">
-              Studi Kasus
-            </a>
-            <a href="/api/auth/google" className="hover:text-[#1D1D1F]">
-              Masuk
-            </a>
-            <a href="/api/auth/google" className="font-semibold text-[#0066D6] hover:underline">
-              Mulai Gratis
-            </a>
-            <a href="/privacy" className="hover:text-[#1D1D1F]">
-              Kebijakan Privasi
-            </a>
-            <a href="/terms" className="hover:text-[#1D1D1F]">
-              Syarat Layanan
-            </a>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      </section>
     </>
   );
 }

@@ -3,10 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowsClockwise,
+  ArrowRight,
+  ChatCircleDots,
   CheckCircle,
-  Clock,
-  FileXls,
   List,
   PaperPlaneTilt,
   Table,
@@ -27,71 +26,83 @@ export function LandingHero() {
   }, []);
 
   return (
-    <div className="relative overflow-hidden">
+    <section
+      style={{
+        backgroundColor: "#1D1D1F",
+        backgroundImage:
+          "radial-gradient(ellipse 80% 55% at 50% 100%, rgba(0, 122, 255, 0.42) 0%, rgba(0, 102, 214, 0.18) 52%, rgba(29, 29, 31, 0) 100%), linear-gradient(180deg, #1D1D1F 0%, #1D1D1F 34%, #004799 74%, #0066D6 100%)",
+      }}
+      className="relative text-[#FFFFFF]"
+    >
+      {/* Fluted Architectural Light Bands */}
       <div
+        aria-hidden="true"
         style={{
           backgroundImage:
-            "repeating-linear-gradient(90deg, rgba(255,255,255,0.045) 0px, rgba(255,255,255,0.045) 1px, transparent 1px, transparent 48px), linear-gradient(155deg, #1D1D1F 0%, #15253E 56%, #0066D6 100%)",
+            "repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 1px, rgba(255, 255, 255, 0.015) 1px, rgba(255, 255, 255, 0.015) 28px, transparent 28px, transparent 56px)",
+          WebkitMaskImage:
+            "linear-gradient(180deg, transparent 18%, rgba(0, 0, 0, 0.9) 100%)",
+          maskImage:
+            "linear-gradient(180deg, transparent 18%, rgba(0, 0, 0, 0.9) 100%)",
         }}
-        className="text-[#FFFFFF]"
-      >
-        {/* Navbar Transparan Menyatu */}
-        <header className="mx-auto flex h-[76px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2.5 text-[#FFFFFF]"
-          >
+        className="pointer-events-none absolute inset-0"
+      />
+
+      {/* Integrated Top Navigation Bar */}
+      <header className="relative z-20">
+        <div className="mx-auto flex min-h-[72px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-3">
             <span
               aria-hidden="true"
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#FFFFFF] text-xs font-bold tracking-tight text-[#1D1D1F]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#FFFFFF]"
             >
-              BP
+              <span className="h-2.5 w-2.5 rounded-[3px] border-2 border-[#1D1D1F]" />
             </span>
-            <span className="text-base font-bold tracking-tight text-[#FFFFFF]">
+            <span className="text-base font-semibold tracking-tight text-[#FFFFFF]">
               BPAI Agent
             </span>
           </Link>
 
           <nav
-            aria-label="Navigasi beranda"
-            className="hidden items-center gap-7 md:flex"
+            className="hidden items-center gap-6 md:flex"
+            aria-label="Navigasi Halaman"
           >
             <a
               href="#cara-kerja"
-              className="text-sm font-medium text-[#E8F2FF] hover:text-[#FFFFFF] transition-colors"
+              className="text-[13px] font-medium text-[#AAAAAA] transition-colors hover:text-[#FFFFFF]"
             >
               Cara Kerja
             </a>
             <a
               href="#fitur"
-              className="text-sm font-medium text-[#E8F2FF] hover:text-[#FFFFFF] transition-colors"
+              className="text-[13px] font-medium text-[#AAAAAA] transition-colors hover:text-[#FFFFFF]"
             >
               Fitur
             </a>
             <a
               href="#studi-kasus"
-              className="text-sm font-medium text-[#E8F2FF] hover:text-[#FFFFFF] transition-colors"
+              className="text-[13px] font-medium text-[#AAAAAA] transition-colors hover:text-[#FFFFFF]"
             >
               Studi Kasus
             </a>
             <a
               href="#kontrol-data"
-              className="text-sm font-medium text-[#E8F2FF] hover:text-[#FFFFFF] transition-colors"
+              className="text-[13px] font-medium text-[#AAAAAA] transition-colors hover:text-[#FFFFFF]"
             >
               Kontrol Data
             </a>
           </nav>
 
-          <div className="hidden items-center gap-2.5 md:flex">
+          <div className="hidden shrink-0 items-center gap-4 sm:flex">
             <a
               href="/api/auth/google"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-4 text-sm font-semibold text-[#FFFFFF] hover:bg-[#FFFFFF]/10 transition-colors"
+              className="py-1 text-[13px] font-medium text-[#FFFFFF] transition-colors hover:text-[#E8F2FF]"
             >
               Masuk
             </a>
             <a
               href="/api/auth/google"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
+              className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#1D1D1F] transition-colors hover:bg-[#E8F2FF]"
             >
               Mulai Gratis
             </a>
@@ -100,243 +111,287 @@ export function LandingHero() {
           <button
             type="button"
             onClick={() => setMobileNavOpen((prev) => !prev)}
-            aria-expanded={mobileNavOpen}
             aria-label={mobileNavOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#FFFFFF]/25 px-3 text-sm font-medium text-[#FFFFFF] md:hidden"
+            aria-expanded={mobileNavOpen}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#FFFFFF]/20 bg-[#FFFFFF]/10 text-[#FFFFFF] hover:bg-[#FFFFFF]/20 md:hidden"
           >
             {mobileNavOpen ? (
-              <X size={18} weight="bold" aria-hidden="true" />
+              <X size={20} weight="bold" aria-hidden="true" />
             ) : (
-              <List size={18} weight="bold" aria-hidden="true" />
+              <List size={20} weight="bold" aria-hidden="true" />
             )}
-            <span>Menu</span>
           </button>
-        </header>
+        </div>
 
-        {/* Menu Mobile Dropdown */}
+        {/* Mobile Dropdown Menu */}
         {mobileNavOpen && (
-          <div className="border-t border-[#FFFFFF]/15 bg-[#1D1D1F]/95 px-4 py-4 md:hidden">
-            <nav aria-label="Navigasi mobile" className="flex flex-col gap-1">
+          <div className="flex flex-col gap-3 border-t border-[#3A3A3D] bg-[#1D1D1F] px-4 py-4 md:hidden">
+            <nav className="flex flex-col gap-1" aria-label="Menu Mobile">
               <a
                 href="#cara-kerja"
                 onClick={() => setMobileNavOpen(false)}
-                className="flex min-h-[44px] items-center rounded-[10px] px-3 text-sm font-medium text-[#E8F2FF] hover:bg-[#FFFFFF]/10"
+                className="flex min-h-[44px] items-center text-[13px] font-medium text-[#AAAAAA] hover:text-[#FFFFFF]"
               >
                 Cara Kerja
               </a>
               <a
                 href="#fitur"
                 onClick={() => setMobileNavOpen(false)}
-                className="flex min-h-[44px] items-center rounded-[10px] px-3 text-sm font-medium text-[#E8F2FF] hover:bg-[#FFFFFF]/10"
+                className="flex min-h-[44px] items-center text-[13px] font-medium text-[#AAAAAA] hover:text-[#FFFFFF]"
               >
                 Fitur
               </a>
               <a
                 href="#studi-kasus"
                 onClick={() => setMobileNavOpen(false)}
-                className="flex min-h-[44px] items-center rounded-[10px] px-3 text-sm font-medium text-[#E8F2FF] hover:bg-[#FFFFFF]/10"
+                className="flex min-h-[44px] items-center text-[13px] font-medium text-[#AAAAAA] hover:text-[#FFFFFF]"
               >
                 Studi Kasus
               </a>
               <a
                 href="#kontrol-data"
                 onClick={() => setMobileNavOpen(false)}
-                className="flex min-h-[44px] items-center rounded-[10px] px-3 text-sm font-medium text-[#E8F2FF] hover:bg-[#FFFFFF]/10"
+                className="flex min-h-[44px] items-center text-[13px] font-medium text-[#AAAAAA] hover:text-[#FFFFFF]"
               >
                 Kontrol Data
               </a>
             </nav>
-            <div className="mt-3 flex flex-col gap-2 border-t border-[#FFFFFF]/15 pt-3">
+            <div className="flex flex-col gap-2 border-t border-[#3A3A3D] pt-3 sm:hidden">
               <a
                 href="/api/auth/google"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[#FFFFFF]/25 px-4 text-sm font-semibold text-[#FFFFFF]"
+                className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#3A3A3D] px-4 text-[13px] font-medium text-[#FFFFFF]"
               >
                 Masuk
               </a>
               <a
                 href="/api/auth/google"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#1D1D1F]"
+                className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#1D1D1F]"
               >
                 Mulai Gratis
               </a>
             </div>
           </div>
         )}
+      </header>
 
-        {/* Konten Hero */}
-        <div className="mx-auto max-w-6xl px-4 pb-12 pt-10 text-center sm:px-6 sm:pt-14">
-          <h1 className="mx-auto max-w-4xl text-3xl leading-[1.15] tracking-tight sm:text-5xl lg:text-[52px]">
-            <span className="block">
-              <span className="font-normal text-[#E8F2FF]">Ubah </span>
-              <span className="font-bold text-[#FFFFFF]">Google Sheets</span>
-              <span
-                aria-hidden="true"
-                className="ml-2.5 inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#007AFF] text-[#FFFFFF] align-middle"
-              >
-                <Table size={20} weight="fill" />
+      {/* Centered Hero Header & 3 Staggered Cards */}
+      <div className="relative z-10 mx-auto max-w-[1200px] px-4 pb-16 pt-12 lg:px-6 lg:pb-24 lg:pt-16">
+        <div className="relative mx-auto flex max-w-[820px] flex-col items-center gap-5 text-center">
+          <svg
+            className="pointer-events-none absolute -left-8 -top-4 hidden h-44 w-56 sm:block"
+            viewBox="0 0 220 180"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M190 22 C 95 6, 22 48, 18 112 C 15 152, 58 170, 118 164"
+              stroke="#8AC4FF"
+              strokeOpacity="0.3"
+              strokeWidth="1"
+              strokeDasharray="5 5"
+            />
+          </svg>
+          <div className="relative z-10 flex flex-col gap-4">
+            <h1 className="text-3xl tracking-tight text-[#FFFFFF] sm:text-4xl lg:text-[52px] lg:leading-tight">
+              <span className="block">
+                <span className="font-normal text-[#E8F2FF]">Ubah </span>
+                <span className="font-bold text-[#FFFFFF]">Google Sheets</span>
+                <span
+                  aria-hidden="true"
+                  className="ml-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#007AFF] align-middle text-[#FFFFFF] lg:h-10 lg:w-10"
+                >
+                  <Table size={20} weight="fill" />
+                </span>
               </span>
-            </span>
-            <span className="mt-1.5 block">
-              <span className="font-bold text-[#FFFFFF]">Jadi Bot Booking </span>
-              <span className="font-bold text-[#8AC4FF]">Telegram.</span>
-              <span
-                aria-hidden="true"
-                className="ml-2.5 inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#FFFFFF] text-[#1D1D1F] align-middle"
-              >
-                <PaperPlaneTilt size={20} weight="fill" />
+              <span className="mt-1 block">
+                <span className="font-bold text-[#FFFFFF]">Jadi Bot Booking </span>
+                <span className="font-bold text-[#8AC4FF]">Telegram.</span>
+                <span
+                  aria-hidden="true"
+                  className="ml-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#FFFFFF] align-middle text-[#0066D6] lg:h-10 lg:w-10"
+                >
+                  <PaperPlaneTilt size={20} weight="fill" />
+                </span>
               </span>
-            </span>
-          </h1>
+            </h1>
 
-          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-[#E8F2FF]/85 sm:text-base">
-            BPAI Agent menghubungkan spreadsheet operasional UMKM ke bot Telegram yang mengecek ketersediaan unit, menghitung tarif, dan mencatat transaksi booking secara otomatis.
-          </p>
+            <p className="mx-auto max-w-[660px] text-sm leading-relaxed text-[#AAAAAA] sm:text-base">
+              Hubungkan spreadsheet usaha yang sudah kamu pakai, setujui struktur kolomnya, lalu aktifkan asisten chat pelanggan tanpa membuat server sendiri.
+            </p>
+          </div>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <a
               href="/api/auth/google"
-              className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-5 py-2.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-[10px] bg-[#FFFFFF] px-5 text-sm font-semibold text-[#1D1D1F] transition-colors hover:bg-[#E8F2FF]"
             >
-              Hubungkan Google Sheets
+              <span>Hubungkan Google Sheets</span>
+              <ArrowRight size={17} weight="bold" aria-hidden="true" />
             </a>
             <a
               href="#studi-kasus"
-              className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] border border-[#FFFFFF]/30 bg-[#1D1D1F]/40 px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#1D1D1F]/70 transition-colors"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#AAAAAA]/40 px-5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#FFFFFF]/10"
             >
               Lihat Studi Kasus
             </a>
           </div>
         </div>
 
-        {/* 3 Kartu Pratinjau Produk Bertingkat menjembatani Hero Gelap ke #F5F5F7 */}
-        <div className="relative pt-4">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-[#F5F5F7]"
-          />
-          <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-end gap-4 px-4 pb-6 sm:px-6 lg:grid-cols-12">
-            {/* Kartu Kiri: Mini Tabel Rental_PS_Database */}
-            <div className="rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-4 text-left text-[#1D1D1F] shadow-sm lg:col-span-4">
-              <div className="flex items-center justify-between gap-2 border-b border-[#E5E5EA] pb-3">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileXls size={18} weight="fill" aria-hidden="true" className="shrink-0 text-[#1B7A32]" />
-                  <span className="truncate font-mono text-xs font-semibold text-[#1D1D1F]">
-                    Rental_PS_Database
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-[8px] bg-[#EBF7EE] px-2 py-0.5 text-[11px] font-semibold text-[#1B7A32]">
-                  <CheckCircle size={12} weight="fill" aria-hidden="true" />
-                  <span>Sinkron</span>
+        {/* Three Staggered Product Showcase Cards (Bridging Hero into #F5F5F7 Section) */}
+        <div className="relative z-20 mx-auto -mb-28 mt-14 grid max-w-[1100px] grid-cols-1 items-center gap-4 lg:-mb-40 lg:mt-16 lg:grid-cols-[1fr_1.18fr_1fr]">
+          {/* Left Card: Google Sheets Table Preview */}
+          <article className="flex flex-col gap-3 rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-5 text-left text-[#1D1D1F] shadow-[0_14px_36px_rgba(29,29,31,0.10)] lg:mt-8">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#E8F2FF] text-[#007AFF]"
+                >
+                  <Table size={20} weight="regular" />
+                </span>
+                <span className="truncate text-sm font-semibold text-[#1D1D1F]">
+                  Rental_PS_Database
                 </span>
               </div>
-              <table className="mt-3 w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[#E5E5EA] text-[#6E6E73]">
-                    <th className="pb-2 text-left font-medium">Tab Sheet</th>
-                    <th className="pb-2 text-left font-medium">Kunci</th>
-                    <th className="pb-2 text-right font-medium">Isi</th>
-                  </tr>
-                </thead>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <code className="rounded-[6px] bg-[#E8F2FF] px-2 py-1 font-mono text-xs font-medium text-[#0066D6]">
+                  Data_PS
+                </code>
+                <code className="rounded-[6px] bg-[#F5F5F7] px-2 py-1 font-mono text-xs font-medium text-[#6E6E73]">
+                  Pelanggan
+                </code>
+                <code className="rounded-[6px] bg-[#F5F5F7] px-2 py-1 font-mono text-xs font-medium text-[#6E6E73]">
+                  Penyewaan
+                </code>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-[12px] border border-[#E5E5EA]">
+              <table className="w-full border-collapse text-left">
                 <tbody className="divide-y divide-[#E5E5EA]">
                   <tr>
-                    <td className="py-2 font-mono font-semibold text-[#1D1D1F]">Data_PS</td>
-                    <td className="py-2 font-mono text-[#6E6E73]">unit_id</td>
-                    <td className="py-2 text-right text-[#1D1D1F]">4 unit</td>
+                    <td className="px-3 py-2 font-mono text-xs font-medium text-[#1D1D1F]">
+                      PS5-01
+                    </td>
+                    <td className="px-3 py-2 text-xs font-medium text-[#1B7A32]">
+                      Tersedia
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-[13px] text-[#6E6E73]">
+                      Rp15.000/jam
+                    </td>
                   </tr>
                   <tr>
-                    <td className="py-2 font-mono font-semibold text-[#1D1D1F]">Pelanggan</td>
-                    <td className="py-2 font-mono text-[#6E6E73]">pelanggan_id</td>
-                    <td className="py-2 text-right text-[#1D1D1F]">5 member</td>
+                    <td className="px-3 py-2 font-mono text-xs font-medium text-[#1D1D1F]">
+                      PS5-02
+                    </td>
+                    <td className="px-3 py-2 text-xs font-medium text-[#1B7A32]">
+                      Tersedia
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-[13px] text-[#6E6E73]">
+                      Rp15.000/jam
+                    </td>
                   </tr>
                   <tr>
-                    <td className="py-2 font-mono font-semibold text-[#0066D6]">Penyewaan</td>
-                    <td className="py-2 font-mono text-[#6E6E73]">sewa_id</td>
-                    <td className="py-2 text-right text-[#1D1D1F]">3 baris</td>
+                    <td className="px-3 py-2 font-mono text-xs font-medium text-[#1D1D1F]">
+                      PS4-03
+                    </td>
+                    <td className="px-3 py-2 text-xs font-medium text-[#B25000]">
+                      Disewa
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-[13px] text-[#6E6E73]">
+                      Rp10.000/jam
+                    </td>
                   </tr>
                 </tbody>
               </table>
             </div>
+          </article>
 
-            {/* Kartu Tengah (Paling Tinggi): Pratinjau Chat Telegram */}
-            <div className="rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-5 text-left text-[#1D1D1F] shadow-sm lg:col-span-4 lg:-mt-6">
-              <div className="flex items-center justify-between gap-2 border-b border-[#E5E5EA] pb-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#007AFF]"
-                  >
-                    <PaperPlaneTilt size={16} weight="fill" />
+          {/* Center Prominent Card: Simulasi Bot Telegram */}
+          <article className="flex flex-col gap-4 rounded-[18px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 text-left text-[#1D1D1F] shadow-[0_14px_36px_rgba(29,29,31,0.10)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5EA] pb-3">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#E8F2FF] text-[#007AFF]"
+                >
+                  <ChatCircleDots size={20} weight="regular" />
+                </span>
+                <span className="text-base font-semibold text-[#1D1D1F]">
+                  Simulasi Bot Telegram
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF5EE] px-3 py-1 text-xs font-medium text-[#1B7A32]">
+                <CheckCircle size={14} weight="fill" aria-hidden="true" />
+                <span>Terhubung ke Sheets</span>
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div className="max-w-[88%] self-end rounded-[14px] bg-[#0066D6] px-4 py-3 text-[#FFFFFF]">
+                <p className="text-[13px]">Malam ini jam 19:00 ada PS5 kosong?</p>
+              </div>
+
+              <div className="self-start">
+                <code className="inline-flex items-center gap-1 rounded-full border border-[#E5E5EA] bg-[#F5F5F7] px-3 py-1 font-mono text-xs font-medium text-[#1D1D1F]">
+                  check_availability -&gt; Data_PS (2 unit)
+                </code>
+              </div>
+
+              <div className="max-w-[94%] self-start rounded-[14px] bg-[#F5F5F7] px-4 py-3 text-[#1D1D1F]">
+                <p className="text-[13px] leading-relaxed">
+                  Halo! Jam 19:00 WIB ada 2 unit PS5 tersedia di Rental PS Nusantara. Mau booking berapa jam?
+                </p>
+              </div>
+            </div>
+          </article>
+
+          {/* Right Card: Solid Dark Charcoal Booking Sync Summary */}
+          <article className="flex flex-col gap-3 rounded-[16px] border border-[#3A3A3D] bg-[#1D1D1F] p-5 text-left text-[#FFFFFF] shadow-[0_14px_36px_rgba(29,29,31,0.10)] lg:mt-8">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#2A2A2D] text-[#007AFF]"
+              >
+                <PaperPlaneTilt size={20} weight="regular" />
+              </span>
+              <span className="text-sm font-semibold text-[#FFFFFF]">
+                Otomatis Tercatat ke Sheets
+              </span>
+            </div>
+
+            <div>
+              <code className="inline-block rounded-[6px] border border-[#3A3A3D] bg-[#2A2A2D] px-2.5 py-1 font-mono text-xs font-medium text-[#E8F2FF]">
+                create_booking -&gt; Penyewaan
+              </code>
+            </div>
+
+            <dl className="divide-y divide-[#3A3A3D] text-[13px]">
+              <div className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-[#AAAAAA]">Kode</dt>
+                <dd className="font-mono text-xs font-medium text-[#FFFFFF]">SW-002</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-[#AAAAAA]">Unit</dt>
+                <dd className="font-mono text-xs font-medium text-[#FFFFFF]">PS5-01</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-[#AAAAAA]">Durasi</dt>
+                <dd className="text-xs font-medium text-[#FFFFFF]">2 jam (19:00 - 21:00)</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-2">
+                <dt className="text-[#AAAAAA]">Status</dt>
+                <dd>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF5EE] px-3 py-1 text-xs font-medium text-[#1B7A32]">
+                    <CheckCircle size={14} weight="fill" aria-hidden="true" />
+                    <span>Aktif</span>
                   </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[#1D1D1F]">
-                      Rental PS Nusantara
-                    </p>
-                    <p className="truncate font-mono text-[11px] text-[#6E6E73]">
-                      @RentalPSNusantaraBot
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-[8px] bg-[#EBF7EE] px-2 py-0.5 text-[11px] font-semibold text-[#1B7A32]">
-                  <CheckCircle size={12} weight="fill" aria-hidden="true" />
-                  <span>Aktif</span>
-                </span>
+                </dd>
               </div>
-
-              <div className="mt-3.5 flex flex-col gap-3">
-                <div className="self-end max-w-[90%] rounded-[12px] bg-[#0066D6] px-3.5 py-2.5 text-xs leading-relaxed text-[#FFFFFF]">
-                  Min, PS5 buat jam 20:30 kosong? Mau sewa 2 jam atas nama Dimas Wijaya, nomor HP 0813-8821-4502.
-                </div>
-
-                <div className="inline-flex w-fit items-center gap-1.5 rounded-[8px] border border-[#C7DFFF] bg-[#E8F2FF] px-2.5 py-1 font-mono text-[11px] font-medium text-[#0066D6]">
-                  <ArrowsClockwise size={13} weight="bold" aria-hidden="true" />
-                  <span>check_availability -&gt; Data_PS (2 unit)</span>
-                </div>
-
-                <div className="self-start max-w-[92%] rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] px-3.5 py-2.5 text-xs leading-relaxed text-[#1D1D1F]">
-                  Unit <span className="font-mono font-semibold">PS5-01</span> tersedia pukul 20:30 WIB selama 2 jam (total Rp30.000). Booking dicatat dengan kode <span className="font-mono font-semibold">SW-002</span>.
-                </div>
-              </div>
-            </div>
-
-            {/* Kartu Kanan (Gelap #1D1D1F): Konfirmasi create_booking */}
-            <div className="rounded-[16px] border border-[#3A3A3C] bg-[#1D1D1F] p-4 text-left text-[#FFFFFF] shadow-sm lg:col-span-4">
-              <div className="flex items-center justify-between gap-2 border-b border-[#3A3A3C] pb-3">
-                <span className="font-mono text-xs font-semibold text-[#8AC4FF]">
-                  create_booking -&gt; Penyewaan
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-[8px] bg-[#EBF7EE] px-2 py-0.5 text-[11px] font-semibold text-[#1B7A32]">
-                  <CheckCircle size={12} weight="fill" aria-hidden="true" />
-                  <span>Aktif</span>
-                </span>
-              </div>
-
-              <dl className="mt-3.5 grid grid-cols-2 gap-y-2.5 text-xs">
-                <div>
-                  <dt className="text-[#AAAAAA]">ID Sewa</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-[#FFFFFF]">SW-002</dd>
-                </div>
-                <div>
-                  <dt className="text-[#AAAAAA]">Unit Konsol</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-[#FFFFFF]">PS5-01</dd>
-                </div>
-                <div>
-                  <dt className="text-[#AAAAAA]">Durasi</dt>
-                  <dd className="mt-0.5 font-semibold text-[#FFFFFF]">2 jam</dd>
-                </div>
-                <div>
-                  <dt className="text-[#AAAAAA]">Total Tarif</dt>
-                  <dd className="mt-0.5 font-semibold text-[#FFFFFF]">Rp30.000</dd>
-                </div>
-              </dl>
-
-              <p className="mt-3.5 flex items-center gap-1.5 border-t border-[#3A3A3C] pt-2.5 text-[11px] text-[#AAAAAA]">
-                <Clock size={13} weight="regular" aria-hidden="true" />
-                <span>Tercatat ke tab Penyewaan pukul 20:31 WIB</span>
-              </p>
-            </div>
-          </div>
+            </dl>
+          </article>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
