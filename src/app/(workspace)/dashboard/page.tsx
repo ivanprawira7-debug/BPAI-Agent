@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   CalendarCheck,
@@ -17,6 +18,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -33,6 +35,9 @@ interface BannerConfig {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const reduced = useReducedMotion();
+  const dur = (s: number) => (reduced ? 0 : s);
+  const dist = (px: number) => (reduced ? 0 : px);
   const {
     sheetsSource,
     isSheetsConnected,
@@ -162,15 +167,31 @@ export default function DashboardPage() {
   return (
     <DashboardShell title="Dashboard">
       <div className="mx-auto flex max-w-6xl flex-col gap-5">
-        {/* Banner Operasional Gelap */}
-        <section
+        {/* Banner Operasional Gelap (selaras dengan fluted glass Hero Landing Page) */}
+        <motion.section
           aria-label="Status aktivasi workspace"
-          className="overflow-hidden rounded-[14px] bg-[#1D1D1F] text-[#FFFFFF]"
+          initial={{ opacity: 0, y: dist(12) }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: dur(0.4), ease: [0.22, 1, 0.36, 1] }}
+          style={{
+            backgroundColor: "#1D1D1F",
+            backgroundImage:
+              "radial-gradient(ellipse 65% 95% at 88% 100%, rgba(0, 122, 255, 0.32) 0%, rgba(0, 102, 214, 0.12) 48%, rgba(29, 29, 31, 0) 100%)",
+          }}
+          className="relative overflow-hidden rounded-[16px] text-[#FFFFFF] shadow-[0_10px_28px_rgba(29,29,31,0.12)]"
         >
-          <div className="h-[3px] w-full bg-[#007AFF]" aria-hidden="true" />
-          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div
+            aria-hidden="true"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, rgba(255, 255, 255, 0.01) 1px, rgba(255, 255, 255, 0.01) 28px, transparent 28px, transparent 56px)",
+            }}
+            className="pointer-events-none absolute inset-0"
+          />
+          <div className="relative z-10 h-[3px] w-full bg-[#007AFF]" aria-hidden="true" />
+          <div className="relative z-10 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold tracking-wide text-[#AAAAAA] uppercase">
+              <p className="font-mono text-xs font-medium tracking-wider text-[#8AC4FF] uppercase">
                 {banner.eyebrow}
               </p>
               <h2 className="mt-1.5 text-xl font-bold tracking-tight text-[#FFFFFF] sm:text-2xl">
@@ -185,22 +206,24 @@ export default function DashboardPage() {
               {banner.ctaHref ? (
                 <Link
                   href={banner.ctaHref}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
+                  className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-colors hover:bg-[#E8F2FF]"
                 >
-                  {banner.ctaLabel}
+                  <span>{banner.ctaLabel}</span>
+                  <ArrowRight size={16} weight="bold" aria-hidden="true" className="transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Link>
               ) : (
                 <button
                   type="button"
                   onClick={banner.onCtaClick}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
+                  className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-colors hover:bg-[#E8F2FF]"
                 >
-                  {banner.ctaLabel}
+                  <span>{banner.ctaLabel}</span>
+                  <ArrowRight size={16} weight="bold" aria-hidden="true" className="transition-transform duration-150 group-hover:translate-x-0.5" />
                 </button>
               )}
             </div>
           </div>
-        </section>
+        </motion.section>
 
         {/* Baris 4 Kartu Ringkasan Operasional (hanya saat Google Sheets terhubung) */}
         {isSheetsConnected && !sheetsSource.file && (
@@ -208,21 +231,18 @@ export default function DashboardPage() {
             aria-label="Ringkasan operasional"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <Card className="flex flex-col justify-between gap-3">
+            <Card className="flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#007AFF]/45 hover:shadow-[0_8px_24px_rgba(29,29,31,0.06)]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-[#6E6E73]">
                   {activePreset.resourceMetricTitle}
                 </span>
-                <GameController
-                  size={20}
-                  weight="regular"
-                  aria-hidden="true"
-                  className="text-[#007AFF]"
-                />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#0066D6]">
+                  <GameController size={18} weight="regular" aria-hidden="true" />
+                </span>
               </div>
               <div>
                 <p className="text-2xl font-bold tracking-tight text-[#1D1D1F]">
-                  {availableUnitsCount} / {totalUnitsCount} {activePreset.resourceMetricUnit}
+                  <AnimatedNumber value={availableUnitsCount} /> / <AnimatedNumber value={totalUnitsCount} /> {activePreset.resourceMetricUnit}
                 </p>
                 <p className="mt-1 text-xs text-[#6E6E73]">
                   Dari tab{" "}
@@ -233,21 +253,18 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="flex flex-col justify-between gap-3">
+            <Card className="flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#007AFF]/45 hover:shadow-[0_8px_24px_rgba(29,29,31,0.06)]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-[#6E6E73]">
                   {activePreset.bookingMetricTitle}
                 </span>
-                <CalendarCheck
-                  size={20}
-                  weight="regular"
-                  aria-hidden="true"
-                  className="text-[#007AFF]"
-                />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#0066D6]">
+                  <CalendarCheck size={18} weight="regular" aria-hidden="true" />
+                </span>
               </div>
               <div>
                 <p className="text-2xl font-bold tracking-tight text-[#1D1D1F]">
-                  {activeBookingsCount} transaksi
+                  <AnimatedNumber value={activeBookingsCount} /> transaksi
                 </p>
                 <p className="mt-1 text-xs text-[#6E6E73]">
                   Dari tab{" "}
@@ -258,21 +275,18 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="flex flex-col justify-between gap-3">
+            <Card className="flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#007AFF]/45 hover:shadow-[0_8px_24px_rgba(29,29,31,0.06)]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-[#6E6E73]">
                   Total Pelanggan
                 </span>
-                <Users
-                  size={20}
-                  weight="regular"
-                  aria-hidden="true"
-                  className="text-[#007AFF]"
-                />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#0066D6]">
+                  <Users size={18} weight="regular" aria-hidden="true" />
+                </span>
               </div>
               <div>
                 <p className="text-2xl font-bold tracking-tight text-[#1D1D1F]">
-                  {totalCustomersCount} Pelanggan
+                  <AnimatedNumber value={totalCustomersCount} /> Pelanggan
                 </p>
                 <p className="mt-1 text-xs text-[#6E6E73]">
                   Dari tab{" "}
@@ -283,17 +297,14 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="flex flex-col justify-between gap-3">
+            <Card className="flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#007AFF]/45 hover:shadow-[0_8px_24px_rgba(29,29,31,0.06)]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-[#6E6E73]">
                   Status Bot &amp; Sinkronisasi
                 </span>
-                <PaperPlaneTilt
-                  size={20}
-                  weight="regular"
-                  aria-hidden="true"
-                  className="text-[#007AFF]"
-                />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#0066D6]">
+                  <PaperPlaneTilt size={18} weight="regular" aria-hidden="true" />
+                </span>
               </div>
               <div>
                 <div className="flex items-center">
@@ -538,12 +549,7 @@ export default function DashboardPage() {
               <CardContent>
                 <ol className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <li className="flex flex-1 items-start gap-3">
-                    <PaperPlaneTilt
-                      size={22}
-                      weight="regular"
-                      aria-hidden="true"
-                      className="mt-0.5 shrink-0 text-[#007AFF]"
-                    />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#0066D6]" aria-hidden="true"><PaperPlaneTilt size={18} weight="regular" /></span>
                     <div>
                       <p className="text-sm font-semibold text-[#1D1D1F]">
                         Pesan Telegram
@@ -559,12 +565,7 @@ export default function DashboardPage() {
                   </li>
 
                   <li className="flex flex-1 items-start gap-3">
-                    <SlidersHorizontal
-                      size={22}
-                      weight="regular"
-                      aria-hidden="true"
-                      className="mt-0.5 shrink-0 text-[#007AFF]"
-                    />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#0066D6]" aria-hidden="true"><SlidersHorizontal size={18} weight="regular" /></span>
                     <div>
                       <p className="text-sm font-semibold text-[#1D1D1F]">
                         AI Agent &amp; Validasi
@@ -580,12 +581,7 @@ export default function DashboardPage() {
                   </li>
 
                   <li className="flex flex-1 items-start gap-3">
-                    <FileXls
-                      size={22}
-                      weight="regular"
-                      aria-hidden="true"
-                      className="mt-0.5 shrink-0 text-[#007AFF]"
-                    />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F2FF] text-[#0066D6]" aria-hidden="true"><FileXls size={18} weight="regular" /></span>
                     <div>
                       <p className="text-sm font-semibold text-[#1D1D1F]">
                         Simpan ke Sheets
@@ -612,6 +608,24 @@ export default function DashboardPage() {
                 </span>
               </CardHeader>
               <CardContent>
+                <div
+                  role="progressbar"
+                  aria-label="Progres langkah aktivasi"
+                  aria-valuenow={completedStepsCount}
+                  aria-valuemin={0}
+                  aria-valuemax={4}
+                  className="mb-3.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E5EA]"
+                >
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.round((completedStepsCount / 4) * 100)}%` }}
+                    transition={{ type: "spring", stiffness: 260, damping: 28 }}
+                    className={cn(
+                      "h-full rounded-full",
+                      completedStepsCount >= 4 ? "bg-[#1B7A32]" : "bg-[#007AFF]"
+                    )}
+                  />
+                </div>
                 <ol className="flex flex-col gap-2">
                   {activationSteps.map((item) => (
                     <li key={item.step}>

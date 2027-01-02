@@ -1,4 +1,5 @@
-import Link from "next/link";
+﻿import Link from "next/link";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export function LegalPage({ title, intro, children }: {
   title: string;
@@ -10,7 +11,7 @@ export function LegalPage({ title, intro, children }: {
   return <main className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F]">
     <header className="border-b border-[#E5E5EA] bg-white">
       <nav aria-label="Navigasi halaman informasi" className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-        <Link href="/" className="text-sm font-bold tracking-tight">BPAI Agent</Link>
+        <Link href="/" className="inline-flex items-center"><BrandLogo variant="dark" size="sm" /></Link>
         <Link href="/" className="text-sm font-semibold text-[#0066D6] hover:underline">Kembali ke Beranda</Link>
       </nav>
     </header>

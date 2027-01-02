@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import { Suspense, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowSquareOut,
   CircleNotch,
@@ -24,6 +25,7 @@ import { sheetErrors, type PickerAccess, type SpreadsheetPreview } from "@/lib/s
 import { requestSheets, sheetsMessage } from "@/lib/sheets-client";
 
 function SheetsPanel() {
+  const reduced = useReducedMotion();
   const router = useRouter();
   const query = useSearchParams();
   const { sheetsSource, disconnectIntegrations } = useWorkspace();
@@ -275,16 +277,25 @@ function SheetsPanel() {
       )}
 
       {/* Modal Konfirmasi Putuskan Koneksi Google Sheets */}
+      <AnimatePresence>
       {disconnectModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-disconnect-sheets-title"
           onClick={() => setDisconnectModalOpen(false)}
         >
-          <div
-            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-sm"
+          <motion.div
+            initial={{ opacity: 0, scale: reduced ? 1 : 0.97, y: reduced ? 0 : 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: reduced ? 1 : 0.97, y: reduced ? 0 : 4 }}
+            transition={{ duration: reduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-[0_16px_40px_rgba(29,29,31,0.14)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
@@ -336,9 +347,10 @@ function SheetsPanel() {
                 Ya, Putuskan Koneksi
               </Button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

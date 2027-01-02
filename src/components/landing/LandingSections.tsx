@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   Table,
 } from "@phosphor-icons/react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { cn } from "@/lib/cn";
 import { AppleScrollShowcase } from "./AppleScrollShowcase";
 import { LandingTrustFaq } from "./LandingTrustFaq";
@@ -593,10 +594,7 @@ export function LandingSections() {
         <footer className="mt-16 border-t border-[#E5E5EA] pt-8">
           <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 px-4 sm:flex-row lg:px-6">
             <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[#1D1D1F]">
-                <span className="h-2 w-2 rounded-[2px] border-2 border-[#FFFFFF]" />
-              </span>
-              <span className="text-sm font-semibold text-[#1D1D1F]">BPAI Agent</span>
+              <BrandLogo variant="dark" size="sm" />
               <span className="text-[13px] text-[#6E6E73]">© 2026 BPAI Agent</span>
             </div>
 

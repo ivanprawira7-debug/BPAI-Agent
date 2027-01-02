@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -82,6 +83,7 @@ async function ownerResponse<T extends { error?: string }>(
 }
 
 export default function TelegramIntegrationPage() {
+  const reduced = useReducedMotion();
   const router = useRouter();
   const [bot, setBot] = useState<Bot | null>(null);
   const [token, setToken] = useState("");
@@ -668,16 +670,25 @@ export default function TelegramIntegrationPage() {
         </div>
       </div>
 
+      <AnimatePresence>
       {disconnectModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4"
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1D1F]/40 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-disconnect-bot-title"
           onClick={() => setDisconnectModalOpen(false)}
         >
-          <div
-            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-sm"
+          <motion.div
+            initial={{ opacity: 0, scale: reduced ? 1 : 0.97, y: reduced ? 0 : 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: reduced ? 1 : 0.97, y: reduced ? 0 : 4 }}
+            transition={{ duration: reduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-md rounded-[16px] border border-[#E5E5EA] bg-[#FFFFFF] p-6 shadow-[0_16px_40px_rgba(29,29,31,0.14)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
@@ -726,9 +737,10 @@ export default function TelegramIntegrationPage() {
                 Ya, Putuskan Koneksi
               </Button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </DashboardShell>
   );
 }

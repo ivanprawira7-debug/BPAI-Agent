@@ -24,6 +24,7 @@ import {
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { LogoutConfirmation } from "@/components/auth/LogoutConfirmation";
 import { Badge } from "@/components/ui/Badge";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { cn } from "@/lib/cn";
 
 interface NavItem {
@@ -126,22 +127,12 @@ function SidebarBody({ pathname, onNavigate }: SidebarBodyProps) {
         <Link
           href="/dashboard"
           onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-[#1D1D1F] hover:bg-[#E5E5EA]/60 transition-colors"
+          className="flex flex-col items-start gap-1 rounded-[10px] px-2.5 py-1.5 text-left text-[#1D1D1F] hover:bg-[#E5E5EA]/60 transition-colors"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#1D1D1F] text-xs font-bold tracking-tight text-[#FFFFFF]"
-          >
-            BP
+          <BrandLogo variant="dark" size="md" priority />
+          <span className="text-[11px] font-medium text-[#6E6E73]">
+            Otomasi Booking Telegram
           </span>
-          <div className="flex flex-col leading-tight">
-            <span className="text-sm font-bold tracking-tight text-[#1D1D1F]">
-              BPAI Agent
-            </span>
-            <span className="text-xs text-[#6E6E73]">
-              Otomasi Booking Telegram
-            </span>
-          </div>
         </Link>
 
         <nav aria-label="Navigasi utama" className="flex flex-col gap-5">
@@ -442,7 +433,7 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
 
       {/* Konten Utama + Topbar */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-[#E5E5EA] bg-[#FFFFFF]/95 px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-[#E5E5EA] bg-[#FFFFFF]/88 backdrop-blur-md px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -483,11 +474,16 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                 )}
               </button>
 
+              <AnimatePresence>
               {notifOpen && (
-                <div
+                <motion.div
+                  initial={{ opacity: 0, y: prefersReducedMotion ? 0 : -6, scale: prefersReducedMotion ? 1 : 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: prefersReducedMotion ? 0 : -6, scale: prefersReducedMotion ? 1 : 0.97 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                   role="region"
                   aria-label="Daftar notifikasi"
-                  className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-32px)] rounded-[14px] border border-[#E5E5EA] bg-[#FFFFFF] p-4 shadow-sm"
+                  className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-32px)] origin-top-right rounded-[14px] border border-[#E5E5EA] bg-[#FFFFFF] p-4 shadow-[0_12px_32px_rgba(29,29,31,0.10)]"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-[#E5E5EA] pb-2.5">
                     <span className="text-sm font-semibold text-[#1D1D1F]">
@@ -559,8 +555,9 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                       ))}
                     </ul>
                   )}
-                </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </div>
 
             {/* Dropdown Workspace RN Rental PS Nusantara */}
@@ -596,11 +593,16 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                 />
               </button>
 
+              <AnimatePresence>
               {workspaceMenuOpen && (
-                <div
+                <motion.div
+                  initial={{ opacity: 0, y: prefersReducedMotion ? 0 : -6, scale: prefersReducedMotion ? 1 : 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: prefersReducedMotion ? 0 : -6, scale: prefersReducedMotion ? 1 : 0.97 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                   role="menu"
                   aria-label="Opsi workspace"
-                  className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-32px)] rounded-[14px] border border-[#E5E5EA] bg-[#FFFFFF] p-2 shadow-sm"
+                  className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-32px)] origin-top-right rounded-[14px] border border-[#E5E5EA] bg-[#FFFFFF] p-2 shadow-[0_12px_32px_rgba(29,29,31,0.10)]"
                 >
                   <div className="border-b border-[#E5E5EA] px-2.5 py-2">
                     <p className="text-sm font-semibold text-[#1D1D1F] truncate">
@@ -628,8 +630,9 @@ function DashboardShellInner({ title, children }: DashboardShellProps) {
                     </button>
                   </div>
 
-                </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </div>
           </div>
         </header>

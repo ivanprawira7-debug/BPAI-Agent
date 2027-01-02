@@ -1,7 +1,9 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { toast } from "sonner";
 import {
   CheckCircle,
   FileXls,
@@ -48,6 +50,7 @@ function computeInitials(name: string): string {
 }
 
 export default function SettingsPage() {
+  const reduced = useReducedMotion();
   const {
     businessProfile,
     sheetsSource,
@@ -86,6 +89,7 @@ export default function SettingsPage() {
     description.trim() !== (businessProfile.description ?? "");
 
   function showNotice(text: string) {
+    toast.success(text);
     setSavedNotice(text);
     window.setTimeout(() => setSavedNotice(null), 3500);
   }
@@ -233,8 +237,15 @@ export default function SettingsPage() {
                     required
                   />
 
+                  <AnimatePresence initial={false}>
                   {category === "Usaha Jasa Lainnya" && (
-                    <div className="grid grid-cols-1 gap-4 rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] p-4 sm:grid-cols-2">
+                    <motion.div
+                      initial={{ opacity: 0, y: reduced ? 0 : -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: reduced ? 0 : -4 }}
+                      transition={{ duration: reduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      className="grid grid-cols-1 gap-4 rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] p-4 sm:grid-cols-2"
+                    >
                       <Input
                         id="settings-custom-type"
                         label="Jenis Usaha Spesifik"
@@ -249,8 +260,9 @@ export default function SettingsPage() {
                         onChange={(e) => setBookingUnit(e.target.value as BookingUnitType)}
                         options={BOOKING_UNIT_OPTIONS}
                       />
-                    </div>
+                    </motion.div>
                   )}
+                  </AnimatePresence>
 
                   <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-3">
                     <Input

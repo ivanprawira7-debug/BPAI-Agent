@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { CheckCircle, SignOut, Table } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { LogoutConfirmation } from "@/components/auth/LogoutConfirmation";
@@ -87,16 +88,8 @@ export default function BusinessOnboardingPage() {
   return (
     <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col">
       <header className="sticky top-0 z-20 flex h-[64px] items-center justify-between gap-4 border-b border-[#E5E5EA] bg-[#FFFFFF] px-4 sm:px-6">
-        <Link href="/" className="inline-flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#1D1D1F] text-xs font-bold text-[#FFFFFF]"
-          >
-            BP
-          </span>
-          <span className="text-sm font-bold tracking-tight text-[#1D1D1F]">
-            BPAI Agent
-          </span>
+        <Link href="/" className="inline-flex items-center">
+          <BrandLogo variant="dark" size="md" priority />
         </Link>
 
         <ol

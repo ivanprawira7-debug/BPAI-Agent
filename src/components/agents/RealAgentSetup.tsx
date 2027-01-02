@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -400,7 +400,7 @@ export function RealAgentSetup() {
                           <label
                             key={option.value}
                             className={cn(
-                              "flex cursor-pointer flex-col justify-between gap-3 rounded-[12px] border p-4 transition-colors",
+                              "flex cursor-pointer flex-col justify-between gap-3 rounded-[12px] border p-4 transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99]",
                               selected
                                 ? "border-[#007AFF] bg-[#E8F2FF]"
                                 : "border-[#E5E5EA] bg-[#FFFFFF] hover:border-[#8E8E93]"

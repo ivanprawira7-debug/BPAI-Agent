@@ -9,6 +9,7 @@ import {
   useScroll,
 } from "framer-motion";
 import { ArrowRight } from "@phosphor-icons/react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { cn } from "@/lib/cn";
 
 const APPLE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -83,17 +84,9 @@ export function FloatingLandingNav() {
               type="button"
               onClick={handleScrollTop}
               aria-label="Kembali ke atas halaman"
-              className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-full px-2 text-left transition-colors hover:bg-[#F5F5F7]"
+              className="flex min-h-[44px] shrink-0 items-center rounded-full px-2.5 text-left transition-colors hover:bg-[#F5F5F7]"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-[#1D1D1F]"
-              >
-                <span className="h-2.5 w-2.5 rounded-[3px] border-2 border-[#FFFFFF]" />
-              </span>
-              <span className="text-sm font-semibold tracking-tight text-[#1D1D1F]">
-                BPAI Agent
-              </span>
+              <BrandLogo variant="dark" size="sm" />
             </button>
 
             <div className="hidden items-center gap-1 md:flex">

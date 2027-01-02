@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowCounterClockwise,
   ArrowsClockwise,
@@ -65,6 +66,7 @@ function nowWib(): string {
 }
 
 export default function SimulatorPage() {
+  const reduced = useReducedMotion();
   const {
     businessProfile,
     sheetsSource,
@@ -306,7 +308,7 @@ export default function SimulatorPage() {
             {/* Area Pesan */}
             <div className="flex min-h-[380px] max-h-[520px] flex-col gap-3.5 overflow-y-auto bg-[#FFFFFF] p-5">
               {realHistoryLoading ? <p role="status" className="text-sm text-[#6E6E73]">Memuat riwayat percakapan...</p> : displayedMessages.map((msg) => (
-                <div key={msg.id} className="flex flex-col gap-2">
+                <motion.div key={msg.id} initial={{ opacity: 0, y: reduced ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }} className="flex flex-col gap-2">
                   {msg.traceLabel && (
                     <div className="flex justify-center">
                       <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#C7DFFF] bg-[#E8F2FF] px-3 py-1 font-mono text-[11px] font-medium text-[#0066D6]">
@@ -335,8 +337,29 @@ export default function SimulatorPage() {
                       {msg.timestamp}
                     </span>
                   </div>
-                </div>
+                </motion.div>
               ))}
+              <AnimatePresence>
+                {busy && (
+                  <motion.div
+                    initial={{ opacity: 0, y: reduced ? 0 : 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: reduced ? 0 : 0.16 }}
+                    aria-label="AI Agent sedang menyiapkan jawaban"
+                    className="flex w-fit items-center gap-1.5 rounded-[14px] border border-[#E5E5EA] bg-[#F5F5F7] px-4 py-3"
+                  >
+                    {[0, 1, 2].map((dot) => (
+                      <motion.span
+                        key={dot}
+                        animate={reduced ? undefined : { opacity: [0.35, 1, 0.35], y: [0, -2.5, 0] }}
+                        transition={{ duration: 0.75, repeat: Infinity, delay: dot * 0.15 }}
+                        className="h-1.5 w-1.5 rounded-full bg-[#6E6E73]"
+                      />
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
               <div ref={bottom} />
             </div>
 

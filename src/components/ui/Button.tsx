@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { CircleNotch } from "@phosphor-icons/react";
@@ -59,7 +59,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         aria-busy={loading || undefined}
         className={cn(
-          "inline-flex items-center justify-center rounded-[10px] transition-colors duration-150 select-none whitespace-nowrap",
+          "inline-flex items-center justify-center rounded-[10px] transition-all duration-150 active:scale-[0.985] disabled:active:scale-100 select-none whitespace-nowrap",
           variantStyles[variant],
           sizeStyles[size],
           fullWidth && "w-full",

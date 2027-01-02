@@ -16,6 +16,7 @@ import {
   Table,
   X,
 } from "@phosphor-icons/react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { HeroShowcaseCards } from "./HeroShowcaseCards";
 
 const APPLE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -96,18 +97,8 @@ export function LandingHero() {
       {/* Integrated Top Navigation Bar */}
       <header className="relative z-20">
         <div className="mx-auto flex min-h-[72px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-6">
-          <Link href="/" className="group flex shrink-0 items-center gap-3">
-            <motion.span
-              aria-hidden="true"
-              whileHover={reduced ? undefined : { scale: 1.08 }}
-              transition={SPRING_SNAPPY}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#FFFFFF]"
-            >
-              <span className="h-2.5 w-2.5 rounded-[3px] border-2 border-[#1D1D1F]" />
-            </motion.span>
-            <span className="text-base font-semibold tracking-tight text-[#FFFFFF]">
-              BPAI Agent
-            </span>
+          <Link href="/" className="group flex shrink-0 items-center transition-opacity hover:opacity-90">
+            <BrandLogo variant="white" size="md" priority />
           </Link>
 
           <nav className="hidden items-center gap-6 md:flex" aria-label="Navigasi Halaman">
