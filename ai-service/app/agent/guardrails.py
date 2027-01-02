@@ -12,6 +12,7 @@ Bertanggung jawab menjaga keamanan setiap respons LLM sebelum dikembalikan ke Ne
 from datetime import datetime, timedelta
 from typing import Any
 
+from app.agent.owner_tools import OWNER_ONLY_TOOL_NAMES
 from app.contracts.agent import ToolDefinition
 from app.contracts.chat import (
     ChatTurnRequest,
@@ -26,6 +27,7 @@ FIELD_LABELS_ID: dict[str, str] = {
     "start_datetime_iso": "tanggal dan jam mulai",
     "duration_hours": "durasi (jam)",
     "duration_days": "durasi (hari)",
+    "duration_or_quantity": "durasi atau jumlah pesanan",
     "quantity": "jumlah",
     "customer_name": "nama lengkap Anda",
     "customer_phone": "nomor HP / WhatsApp aktif Anda",
@@ -87,6 +89,21 @@ def find_missing_required_fields(
         val = arguments.get(field)
         if val is None or (isinstance(val, str) and not val.strip()):
             missing.append(field)
+
+    if tool_def.tool_name == "create_booking":
+        tx_cols = (tool_def.sheet_binding.get("transactions") or {}).get("columns") or {}
+        if tx_cols.get("start_datetime"):
+            start_val = arguments.get("start_datetime_iso")
+            if start_val is None or (isinstance(start_val, str) and not start_val.strip()):
+                if "start_datetime_iso" not in missing:
+                    missing.append("start_datetime_iso")
+        has_dur_or_qty = any(
+            arguments.get(k) not in (None, "", 0)
+            for k in ("duration_hours", "duration_days", "quantity")
+        )
+        if not has_dur_or_qty:
+            missing.append("duration_or_quantity")
+
     return missing
 
 
@@ -192,7 +209,19 @@ def apply_runtime_guardrails(
     # Jalur 2: LLM mengusulkan tool call (ambil 1 tool call pertama per handoff turn)
     call: LLMToolCall = llm_response.tool_calls[0]
 
-    # 2a. Validasi otorisasi tool
+    # 2a. Validasi otorisasi tool (termasuk isolasi khusus owner)
+    if call.name in OWNER_ONLY_TOOL_NAMES and request.caller_role != "owner":
+        return ChatTurnResponse(
+            action="reply",
+            reply_text=(
+                "Maaf, informasi data pelanggan atau struktur internal spreadsheet hanya "
+                "dapat diakses oleh pemilik usaha yang terverifikasi."
+            ),
+            updated_pending_confirmation=request.pending_confirmation,
+            should_refresh_summary=should_refresh_summary,
+            usage=llm_response.usage,
+        )
+
     tool_def = allowed_tools.get(call.name)
     if tool_def is None:
         return ChatTurnResponse(

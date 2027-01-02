@@ -14,6 +14,7 @@ import json
 from typing import Protocol
 
 from app.agent.guardrails import apply_runtime_guardrails
+from app.agent.owner_tools import OWNER_ONLY_TOOL_NAMES, build_owner_tools
 from app.contracts.chat import (
     ChatTurnRequest,
     ChatTurnResponse,
@@ -33,6 +34,7 @@ class ActionExecutorProtocol(Protocol):
     """Kontrak minimal bagi eksekutor tool agar mudah diuji maupun diganti."""
 
     dry_run: bool
+    defer_write_tools: bool
 
     async def execute(
         self,
@@ -65,6 +67,29 @@ def _build_runtime_system_prompt(request: ChatTurnRequest) -> str:
         f"- Waktu Lokal Bisnis: {request.agent.current_local_datetime_iso} (Timezone: {request.agent.timezone})",
         "- Gunakan waktu lokal di atas saat menafsirkan kata relatif seperti 'hari ini', 'besok', atau 'jam 2 siang'.",
     ]
+
+    if request.caller_role == "owner":
+        blocks.extend(
+            [
+                "",
+                "=== MODE OWNER TERVERIFIKASI (CHAT PRIBADI) ===",
+                "- Pengirim pesan ini adalah PEMILIK USAHA yang sudah terverifikasi melalui bot Telegram.",
+                "- Kamu BOLEH menjawab pertanyaan tentang semua tab, nama kolom, tipe data, relasi antartabel, "
+                "ringkasan operasional, data pelanggan, dan analisis lintas tabel menggunakan tool owner yang tersedia.",
+                "- Gunakan `inspect_spreadsheet_structure` untuk struktur/kolom/relasi, `query_worksheet_records` "
+                "untuk isi & ringkasan satu tab, dan `query_cross_table_summary` untuk pertanyaan lintas tabel.",
+                "- Tetap dilarang mengarang angka di luar hasil tool.",
+            ]
+        )
+    else:
+        blocks.extend(
+            [
+                "",
+                "=== BATASAN PRIVASI PELANGGAN ===",
+                "- Pengirim pesan adalah PELANGGAN biasa, BUKAN pemilik usaha.",
+                "- DILARANG memberikan data pribadi pelanggan lain (nama, nomor telepon, daftar pelanggan, atau omzet bisnis).",
+            ]
+        )
 
     if request.rolling_summary and request.rolling_summary.strip():
         blocks.extend(
@@ -163,20 +188,35 @@ class AgentRuntime:
         action_engine: ActionExecutorProtocol | None = None,
     ) -> ChatTurnResponse:
         """Memproses percakapan & mengembalikan keputusan aman (`ChatTurnResponse`)."""
-        messages, should_refresh_summary = _build_llm_messages(request)
+        base_tools = [
+            t
+            for t in request.agent.tools
+            if t.enabled and (request.caller_role == "owner" or t.tool_name not in OWNER_ONLY_TOOL_NAMES)
+        ]
+        if request.caller_role == "owner":
+            existing_names = {t.tool_name for t in base_tools}
+            for owner_tool in build_owner_tools(request.agent.schema_overview):
+                if owner_tool.tool_name not in existing_names:
+                    base_tools.append(owner_tool)
+
+        effective_request = request.model_copy(
+            update={"agent": request.agent.model_copy(update={"tools": base_tools})}
+        )
+        tools_by_name = {t.tool_name: t for t in base_tools}
+
+        messages, should_refresh_summary = _build_llm_messages(effective_request)
         tool_specs = [
             LLMToolSpec(
                 name=t.tool_name,
                 description=t.description,
                 parameters=t.input_schema,
             )
-            for t in request.agent.tools
-            if t.enabled
+            for t in base_tools
         ]
 
         # Mode Handoff (tanpa action_engine): 1 giliran LLM -> Guardrails -> kembalikan ke pemanggil
         if action_engine is None:
-            runtime_system_prompt = _build_runtime_system_prompt(request)
+            runtime_system_prompt = _build_runtime_system_prompt(effective_request)
             llm_response = await self.llm_provider.chat_with_tools(
                 system_prompt=runtime_system_prompt,
                 messages=messages,
@@ -184,7 +224,7 @@ class AgentRuntime:
                 temperature=0.2,
             )
             return apply_runtime_guardrails(
-                request=request,
+                request=effective_request,
                 llm_response=llm_response,
                 should_refresh_summary=should_refresh_summary,
             )
@@ -192,7 +232,7 @@ class AgentRuntime:
         # Mode Auto-Execute Google Sheets: loop internal hingga maks 4 langkah
         executed_actions: list[ExecutedActionLog] = []
         usages: list[TokenUsageSummary | None] = []
-        working_request = request
+        working_request = effective_request
         last_response: ChatTurnResponse | None = None
 
         for _ in range(MAX_AGENT_TOOL_STEPS):
@@ -221,6 +261,15 @@ class AgentRuntime:
                 )
 
             tc = step_resp.tool_call
+            tc_def = tools_by_name.get(tc.tool_name)
+            if getattr(action_engine, "defer_write_tools", False) and tc_def and tc_def.action_type == "write":
+                return step_resp.model_copy(
+                    update={
+                        "executed_actions": executed_actions,
+                        "usage": _sum_token_usage(usages),
+                    }
+                )
+
             tool_res = await action_engine.execute(tc.tool_call_id, tc.tool_name, tc.arguments)
             executed_actions.append(
                 ExecutedActionLog(

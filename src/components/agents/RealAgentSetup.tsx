@@ -16,6 +16,8 @@ const names: Record<string, string> = {
   get_rental_price: "Harga resmi",
   check_availability: "Ketersediaan",
   check_inventory: "Jumlah stok",
+  get_booking_status: "Cek status booking",
+  create_booking: "Pencatatan booking ke Sheet (butuh konfirmasi owner)",
 };
 const toneExamples = [
   { value: "friendly", label: "Ramah", reply: "Halo! Tentu, saya bantu cek pilihan yang tersedia untuk Anda. Ada kebutuhan atau waktu tertentu?" },
@@ -139,7 +141,7 @@ export function RealAgentSetup() {
                   ? [...previous, capability] : previous.filter(item => item !== capability))} />
               <span>{names[capability] ?? capability}</span>
           </label>)}</div> : <p className="text-sm text-[#B25000]">{setup.schemaVersion ? "Belum ada kemampuan baca yang didukung. Periksa pemetaan kolom pada Struktur Data." : "Kemampuan baca tersedia setelah struktur Sheet dianalisis dan disetujui."}</p>}
-          <p className="mt-4 text-xs text-[#6E6E73]">Kemampuan menulis booking belum diaktifkan pada tahap ini.</p>
+          <p className="mt-4 text-xs text-[#6E6E73]">Jika tab pesanan/transaksi tersedia, Anda dapat mengaktifkan pencatatan booking agar pesanan pelanggan tercatat sebagai menunggu_konfirmasi dan dikirim ke Telegram owner.</p>
         </CardContent></Card>
         <div className="flex flex-wrap items-center gap-3"><Button type="submit" loading={busy === "save"}
           disabled={!!busy || (setup.schemaVersion > 0 && capabilities.length === 0)}>{setup.schemaVersion ? "Simpan Konfigurasi" : "Simpan Draf"}</Button>

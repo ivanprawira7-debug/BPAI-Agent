@@ -71,12 +71,22 @@ export async function validWebhookSecret(value: string | null, workspaceId: bigi
   return timingSafeEqual(Buffer.from(value), Buffer.from(expected));
 }
 
-export async function telegramMethod(token: string, method: string, payload: Record<string, unknown>) {
+export async function telegramCall<T = unknown>(
+  token: string,
+  method: string,
+  payload: Record<string, unknown>,
+): Promise<{ ok: boolean; result?: T }> {
   const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST", cache: "no-store", signal: AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
   });
-  if (!response.ok) return false;
-  const result = await response.json() as { ok?: boolean };
-  return result.ok === true;
+  if (!response.ok) return { ok: false };
+  const data = await response.json().catch(() => null) as { ok?: boolean; result?: T } | null;
+  if (!data?.ok) return { ok: false };
+  return { ok: true, result: data.result };
+}
+
+export async function telegramMethod(token: string, method: string, payload: Record<string, unknown>) {
+  const res = await telegramCall(token, method, payload);
+  return res.ok;
 }

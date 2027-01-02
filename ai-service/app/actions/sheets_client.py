@@ -115,8 +115,8 @@ class GoogleSheetsClient:
         spreadsheet_id: str,
         sheet_name: str,
     ) -> list[list[Any]]:
-        """Membaca seluruh baris dari 1 worksheet (maks A:ZZ)."""
-        a1_range = f"{quote_sheet_name(sheet_name)}!A:ZZ"
+        """Membaca seluruh baris dari 1 worksheet (tanpa batas kolom keras agar tidak kena grid limits)."""
+        a1_range = quote_sheet_name(sheet_name)
         encoded_range = quote(a1_range, safe="")
         url = f"{SHEETS_API_BASE}/{spreadsheet_id}/values/{encoded_range}"
         data = await self._request("GET", url)
@@ -129,7 +129,7 @@ class GoogleSheetsClient:
         row_values: list[Any],
     ) -> dict[str, Any]:
         """Menambahkan 1 baris baru di akhir worksheet dan memverifikasi penulisan (post-write check)."""
-        a1_range = f"{quote_sheet_name(sheet_name)}!A:ZZ"
+        a1_range = f"{quote_sheet_name(sheet_name)}!A1"
         encoded_range = quote(a1_range, safe="")
         url = f"{SHEETS_API_BASE}/{spreadsheet_id}/values/{encoded_range}:append"
         data = await self._request(

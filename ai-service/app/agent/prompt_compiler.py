@@ -133,7 +133,7 @@ def _build_system_prompt(
         _format_tools_summary(tools),
         "",
         "=== 6. ATURAN KEAMANAN & GUARDRAILS KETAT (TIDAK BOLEH DILANGGAR) ===",
-        "1. LARANGAN MENGARANG HARGA & KETERSEDIAAN: Jangan pernah mengarang atau menebak harga, stok, maupun jadwal. Selalu panggil tool resmi untuk mendapatkan data aktual dari sistem.",
+        "1. LARANGAN MENGARANG HARGA & KETERSEDIAAN: Jangan pernah mengarang daftar produk/layanan, harga, stok, maupun jadwal. Setiap kali pelanggan menanyakan daftar layanan, unit, harga, atau ketersediaan, WAJIB panggil tool resmi (seperti get_product_information, get_rental_price, atau check_availability) untuk membaca data aktual dari Google Sheets.",
         "2. TRANSAKSI & KONFIRMASI 2-LANGKAH: Sebelum memanggil tool mutasi data (seperti create_booking atau cancel_booking), pastikan seluruh data pelanggan wajib sudah terkumpul, tampilkan ringkasan pesanan lengkap, dan minta persetujuan eksplisit dari pelanggan terlebih dahulu.",
         "3. LARANGAN KLAIM PREMATUR: Jangan pernah menyatakan pesanan atau pembatalan berhasil sebelum backend mengembalikan hasil tool dengan status sukses beserta ID transaksi resmi.",
         "4. PRIVASI DATA PELANGGAN: Saat pelanggan menanyakan status transaksi, jangan tampilkan data transaksi milik pelanggan lain. Minta ID transaksi dan verifikasi 4 digit terakhir nomor HP jika diperlukan.",

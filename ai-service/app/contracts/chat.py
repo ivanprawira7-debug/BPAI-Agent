@@ -56,6 +56,14 @@ class SheetsExecutionContext(BaseModel):
     default_booking_status: Literal["CONFIRMED", "PENDING_CONFIRMATION", "PENDING_PAYMENT"] = (
         "CONFIRMED"
     )
+    defer_write_tools: bool = Field(
+        default=False,
+        description=(
+            "Jika True, tool baca dieksekusi otomatis ke Google Sheets, sedangkan tool tulis "
+            "(seperti create_booking) dikembalikan sebagai action='tool_call' agar server backend "
+            "yang memvalidasi harga, tahan slot MySQL, dan menulis data."
+        ),
+    )
 
 
 class ExecutedActionLog(BaseModel):
@@ -88,6 +96,10 @@ class RuntimeAgentContext(BaseModel):
         default=True,
         description="Default True: memaksa konfirmasi 2-langkah sebelum tool mutasi (create/update/cancel) dijalankan.",
     )
+    schema_overview: dict[str, Any] | None = Field(
+        default=None,
+        description="Ringkasan struktur seluruh worksheet, kolom, dan relasi (hanya dipakai saat caller_role='owner').",
+    )
 
 
 class ChatTurnRequest(BaseModel):
@@ -95,6 +107,10 @@ class ChatTurnRequest(BaseModel):
 
     business_id: str
     conversation_id: str
+    caller_role: Literal["customer", "owner"] = Field(
+        default="customer",
+        description="Peran pengirim pesan: 'customer' (default, data pelanggan diblokir) atau 'owner' (terverifikasi).",
+    )
     agent: RuntimeAgentContext
     history: list[ChatHistoryMessage] = Field(
         default_factory=list,

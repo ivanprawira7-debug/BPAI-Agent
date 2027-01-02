@@ -13,6 +13,7 @@ berdasarkan `sheet_binding` dari Approved Schema dengan pengaman transaksi ketat
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import re
 import time
@@ -20,8 +21,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.actions.sheets_client import GoogleSheetsAPIError, GoogleSheetsClient
+from app.agent.owner_tools import OWNER_ONLY_TOOL_NAMES, execute_owner_tool
 from app.contracts.agent import ToolDefinition
 from app.contracts.chat import ToolExecutionResult
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_WIB = timezone(timedelta(hours=7))
 IDEMPOTENCY_TTL_SECONDS = 600  # 10 menit
@@ -88,6 +92,9 @@ class GoogleSheetsActionEngine:
         default_booking_status: str = "CONFIRMED",
         idempotency_key: str | None = None,
         current_local_datetime_iso: str | None = None,
+        caller_role: str = "customer",
+        schema_overview: dict[str, Any] | None = None,
+        defer_write_tools: bool = False,
     ) -> None:
         self.business_id = business_id
         self.spreadsheet_id = spreadsheet_id
@@ -97,6 +104,9 @@ class GoogleSheetsActionEngine:
         self.default_booking_status = default_booking_status
         self.idempotency_key = idempotency_key
         self.current_local_datetime_iso = current_local_datetime_iso
+        self.caller_role = caller_role
+        self.schema_overview = schema_overview
+        self.defer_write_tools = defer_write_tools
 
     async def _read_records(
         self,
@@ -331,6 +341,33 @@ class GoogleSheetsActionEngine:
         arguments: dict[str, Any],
     ) -> ToolExecutionResult:
         """Menjalankan 1 business tool dengan error handling & transaksi terproteksi."""
+        if tool_name in OWNER_ONLY_TOOL_NAMES:
+            if self.caller_role != "owner":
+                return ToolExecutionResult(
+                    tool_call_id=tool_call_id,
+                    tool_name=tool_name,
+                    success=False,
+                    error_code="OWNER_ACCESS_REQUIRED",
+                    error_message="Akses data seluruh tab hanya tersedia untuk pemilik usaha terverifikasi.",
+                )
+            try:
+                return await execute_owner_tool(
+                    tool_call_id=tool_call_id,
+                    tool_name=tool_name,
+                    arguments=arguments,
+                    spreadsheet_id=self.spreadsheet_id,
+                    sheets_client=self.sheets_client,
+                    schema_overview=self.schema_overview,
+                )
+            except GoogleSheetsAPIError as exc:
+                return ToolExecutionResult(
+                    tool_call_id=tool_call_id,
+                    tool_name=tool_name,
+                    success=False,
+                    error_code="SHEETS_API_ERROR",
+                    error_message=str(exc),
+                )
+
         tool_def = self.tools_by_name.get(tool_name)
         if tool_def is None:
             return ToolExecutionResult(
@@ -357,6 +394,12 @@ class GoogleSheetsActionEngine:
             return await self._dispatch_tool(tool_call_id, tool_def, arguments)
 
         except GoogleSheetsAPIError as exc:
+            logger.warning(
+                "GoogleSheetsAPIError pada tool '%s' (spreadsheet=%s): %s",
+                tool_name,
+                self.spreadsheet_id,
+                exc,
+            )
             return ToolExecutionResult(
                 tool_call_id=tool_call_id,
                 tool_name=tool_name,

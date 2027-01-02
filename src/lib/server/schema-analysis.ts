@@ -67,10 +67,10 @@ async function readGridRows(token: string, id: string, tabs: { gid: number; titl
     });
     if (raw.status === 401) throw new SheetError("reconnect", 401);
     if (!raw.ok) throw new SheetError("access", 502);
-    const values = await raw.json() as { valueRanges?: { dataFilters?: { gridRange: { sheetId: number } }[];
+    const values = await raw.json() as { valueRanges?: { dataFilters?: { gridRange: { sheetId?: number } }[];
       valueRange?: { values?: unknown[][] } }[] };
     for (const item of values.valueRanges ?? []) for (const filter of item.dataFilters ?? [])
-      rows.set(filter.gridRange.sheetId, item.valueRange?.values ?? []);
+      rows.set(filter.gridRange.sheetId ?? 0, item.valueRange?.values ?? []);
   }
   return rows;
 }
@@ -111,7 +111,7 @@ export async function analyzeSchema(owner: Owner) {
   const worksheets = tabs.map(t => ({ sheet_name: t.title, sheet_id: t.gid, headers: [],
     sample_rows: (rows.get(t.gid) ?? []).slice(0, 50), total_rows: (rows.get(t.gid) ?? []).length }));
   const workspace = await db().workspace.findUniqueOrThrow({ where: { id: owner.workspaceId },
-    select: { nama: true, kategori: true, mataUang: true } });
+    select: { nama: true, kategori: true, kategoriKhusus: true, mataUang: true } });
   const key = process.env.INTERNAL_SERVICE_KEY;
   if (!key) throw new SheetError("ai_config", 503);
   let response: Response;
@@ -120,7 +120,7 @@ export async function analyzeSchema(owner: Owner) {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", "X-Internal-Service-Key": key },
       body: JSON.stringify({ business_id: owner.workspaceId.toString(), business_name: workspace.nama,
-        business_type: workspace.kategori, currency: workspace.mataUang, language: "id",
+        business_type: workspace.kategoriKhusus || workspace.kategori, currency: workspace.mataUang, language: "id",
         spreadsheet_id: file.spreadsheetId, spreadsheet_name: file.title, worksheets }),
     });
   } catch { throw new SheetError("ai_unavailable", 503); }

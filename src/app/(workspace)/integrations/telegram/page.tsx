@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 
 type Bot = { id: string; username: string; displayName: string; connected: true; webhookUrl?: string | null };
+type OwnerLink = { linked: boolean; telegramUserId: string | null; verifiedAt: string | null; activeCodeExpiresAt: string | null };
+type PairingPayload = { code: string; expiresAt: string; maxAttempts: number; deepLink: string };
 const messages: Record<string, string> = {
   token_format: "Format token tidak sesuai. Salin seluruh token dari BotFather.",
   token_invalid: "Token ditolak Telegram. Periksa kembali token di BotFather.",
@@ -31,15 +33,27 @@ export default function TelegramIntegrationPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [ownerLink, setOwnerLink] = useState<OwnerLink | null>(null);
+  const [pairing, setPairing] = useState<PairingPayload | null>(null);
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const telegramUrl = bot ? `https://t.me/${bot.username}` : "";
 
   useEffect(() => {
-    fetch("/api/telegram/connection", { cache: "no-store" })
-      .then(async response => {
+    Promise.all([
+      fetch("/api/telegram/connection", { cache: "no-store" }).then(async response => {
         if (!response.ok) throw new Error("Gagal memuat status koneksi Telegram.");
         return response.json() as Promise<{ bot: Bot | null }>;
+      }),
+      fetch("/api/telegram/owner", { cache: "no-store" }).then(async response => {
+        if (!response.ok) return { owner: null };
+        return response.json() as Promise<{ owner: OwnerLink | null }>;
+      }),
+    ])
+      .then(([connData, ownerData]) => {
+        setBot(connData.bot);
+        setOwnerLink(ownerData.owner);
       })
-      .then(data => setBot(data.bot))
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
@@ -95,6 +109,39 @@ export default function TelegramIntegrationPage() {
     } catch { setError("Tautan belum dapat disalin. Salin alamat yang tampil secara manual."); }
   }
 
+  async function generateOwnerCode() {
+    setOwnerBusy(true); setError("");
+    try {
+      const response = await fetch("/api/telegram/owner", { method: "POST" });
+      const data = await response.json() as { pairing?: PairingPayload; owner?: OwnerLink; error?: string };
+      if (!response.ok || !data.pairing) throw new Error(messages[data.error || ""] || "Gagal membuat kode akses owner.");
+      setPairing(data.pairing);
+      if (data.owner) setOwnerLink(data.owner);
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal membuat kode akses owner."); }
+    finally { setOwnerBusy(false); }
+  }
+
+  async function revokeOwner() {
+    setOwnerBusy(true); setError("");
+    try {
+      const response = await fetch("/api/telegram/owner", { method: "DELETE" });
+      const data = await response.json() as { owner?: OwnerLink; error?: string };
+      if (!response.ok) throw new Error(messages[data.error || ""] || "Gagal mencabut akses owner.");
+      setPairing(null);
+      if (data.owner) setOwnerLink(data.owner);
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal mencabut akses owner."); }
+    finally { setOwnerBusy(false); }
+  }
+
+  async function copyPairingCode() {
+    if (!pairing?.code) return;
+    try {
+      await navigator.clipboard.writeText(`/admin ${pairing.code}`);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2500);
+    } catch { setError("Kode pairing belum dapat disalin. Salin secara manual."); }
+  }
+
   return <DashboardShell title="Telegram Bot"><div className="mx-auto flex max-w-3xl flex-col gap-5">
     <div><p className="font-mono text-xs font-semibold uppercase text-[#0066D6]">Langkah 4 dari 4</p>
       <h1 className="mt-1 text-xl font-bold">{bot ? "Bot Telegram Anda" : "Hubungkan Bot Telegram"}</h1>
@@ -148,14 +195,43 @@ export default function TelegramIntegrationPage() {
             </div>
           </div>
         </div>
-        <p className="text-xs text-[#6E6E73]">Bot menjawab pertanyaan layanan, harga, dan ketersediaan. Pencatatan booking otomatis belum aktif.</p>
+        <p className="text-xs text-[#6E6E73]">Bot menjawab pertanyaan layanan, harga, ketersediaan, serta mencatat booking ke Google Sheet untuk konfirmasi owner.</p>
         <Button type="button" variant="secondary" disabled={busy} onClick={() => changeWebhook(false)}>
           Nonaktifkan penerimaan pesan
         </Button>
       </> : <>
-        <p className="text-sm text-[#6E6E73]">Siapkan alamat HTTPS publik dan set APP_URL ke alamat tersebut. Bot akan menjawab pertanyaan layanan, harga, dan ketersediaan memakai Google Sheet.</p>
+        <p className="text-sm text-[#6E6E73]">Siapkan alamat HTTPS publik dan set APP_URL ke alamat tersebut. Bot akan melayani pelanggan dan meneruskan konfirmasi booking ke owner.</p>
         {bot && <Button type="button" disabled={busy} onClick={() => changeWebhook(true)}>Aktifkan penerimaan pesan</Button>}
       </>}
     </CardContent></Card>
+    {bot && <Card><CardHeader><CardTitle>Akses Owner melalui Telegram (/admin)</CardTitle></CardHeader><CardContent className="space-y-4">
+      <p className="text-sm text-[#6E6E73]">Tautkan akun Telegram pribadi pemilik usaha memakai kode sekali pakai (bukan password akun). Owner dapat bertanya tentang seluruh tab spreadsheet dan menyetujui atau menolak booking langsung dari Telegram.</p>
+      {ownerLink?.linked ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#B7E4C0] bg-[#EBF7EE] p-4">
+        <div>
+          <p className="text-sm font-semibold text-[#1B7A32]">Akun Telegram Owner terhubung</p>
+          <p className="mt-1 text-xs text-[#4B5563]">ID Telegram: {ownerLink.telegramUserId} · Kirim <code>/keluaradmin</code> di chat pribadi bot atau klik tombol di samping untuk mencabut akses.</p>
+        </div>
+        <Button type="button" variant="secondary" disabled={ownerBusy} onClick={revokeOwner}>Cabut akses owner</Button>
+      </div> : <div className="rounded-xl border border-[#E5E5EA] bg-[#FAFAFC] p-4 text-sm text-[#4B5563]">
+        Belum ada akun Telegram owner yang terhubung. Buat kode sekali pakai di bawah lalu buka tautan Telegram dari chat pribadi Anda.
+      </div>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" loading={ownerBusy} onClick={generateOwnerCode}>
+          {ownerLink?.linked ? "Buat kode baru (ganti akun owner)" : "Buat kode akses owner"}
+        </Button>
+      </div>
+      {pairing && <div className="space-y-3 rounded-xl border border-[#B7D5FA] bg-[#F2F7FF] p-4">
+        <p className="text-sm font-semibold text-[#004A9F]">Kode pairing sekali pakai (berlaku 10 menit, maks {pairing.maxAttempts}x coba)</p>
+        <p className="rounded-lg border border-[#D4E4FA] bg-white px-3 py-2 font-mono text-base font-bold tracking-wider text-[#1D1D1F]">/admin {pairing.code}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={copyPairingCode}>{copiedCode ? "Perintah tersalin" : "Salin perintah /admin"}</Button>
+          <a href={pairing.deepLink} target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0066D6] px-4 text-sm font-semibold text-white hover:bg-[#0052AD]">
+            Tautkan langsung di Telegram
+          </a>
+        </div>
+        <p className="text-xs text-[#4B5563]">Hanya berlaku di chat pribadi bot (bukan grup). Setelah cocok, kode otomatis hangus dan ID Telegram Anda disimpan sebagai owner.</p>
+      </div>}
+    </CardContent></Card>}
   </div></DashboardShell>;
 }

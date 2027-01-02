@@ -180,6 +180,9 @@ def create_app() -> FastAPI:
                 default_booking_status=payload.sheets_context.default_booking_status,
                 idempotency_key=payload.sheets_context.idempotency_key,
                 current_local_datetime_iso=payload.agent.current_local_datetime_iso,
+                caller_role=payload.caller_role,
+                schema_overview=payload.agent.schema_overview,
+                defer_write_tools=payload.sheets_context.defer_write_tools,
             )
 
         runtime = AgentRuntime(llm_provider=llm_provider)

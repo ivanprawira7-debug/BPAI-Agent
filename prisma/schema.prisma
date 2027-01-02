@@ -118,6 +118,8 @@ model Workspace {
   botRequests                    BotRequest[]        @relation("BotRequestWorkspace")
   telegramBots                   TelegramBot[]       @relation("TelegramBotWorkspace")
   telegramConnection             TelegramConnection?
+  telegramOwnerCodes             TelegramOwnerCode[]
+  bookingRequests                BookingRequest[]
   botDeploymentsByWorkspace      BotDeployment[]     @relation("BotDeploymentWorkspace")
   botDeploymentsByPublishedBy    BotDeployment[]     @relation("BotDeploymentPublishedBy")
   telegramUpdates                TelegramUpdate[]    @relation("TelegramUpdateWorkspace")
@@ -151,10 +153,96 @@ model TelegramConnection {
   createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
-  updates   TelegramConnectionUpdate[]
+  workspace       Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  updates         TelegramConnectionUpdate[]
+  chatMessages    TelegramChatMessage[]
+  bookingRequests BookingRequest[]
 
   @@map("telegram_connections")
+}
+
+/// Riwayat pesan chat Telegram terenkripsi per koneksi bot dan chat_id (untuk memori percakapan multi-giliran).
+model TelegramChatMessage {
+  id               BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  connectionId     BigInt   @map("connection_id") @db.UnsignedBigInt
+  workspaceId      BigInt   @map("workspace_id") @db.UnsignedBigInt
+  telegramChatId   BigInt   @map("telegram_chat_id")
+  role             String   @db.VarChar(16)
+  contentEncrypted Bytes    @map("content_encrypted") @db.MediumBlob
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  connection TelegramConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, telegramChatId, id], map: "tg_chat_msg_conn_chat_id_idx")
+  @@map("telegram_chat_messages")
+}
+
+/// Kode sekali pakai dari dashboard untuk mengaitkan akun Telegram owner lewat /admin atau deep link.
+model TelegramOwnerCode {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId BigInt    @map("workspace_id") @db.UnsignedBigInt
+  ownerUserId BigInt    @map("owner_user_id") @db.UnsignedBigInt
+  codeHash    Bytes     @map("code_hash") @db.Binary(32)
+  attempts    Int       @default(0) @db.UnsignedInt
+  maxAttempts Int       @default(5) @map("max_attempts") @db.UnsignedInt
+  expiresAt   DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt      DateTime? @map("used_at") @db.DateTime(3)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, codeHash])
+  @@index([workspaceId, expiresAt])
+  @@map("telegram_owner_codes")
+}
+
+/// Permintaan booking pelanggan, tahan slot sementara, dan status sinkronisasi Google Sheets.
+model BookingRequest {
+  id                     BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  workspaceId            BigInt    @map("workspace_id") @db.UnsignedBigInt
+  spreadsheetId          BigInt    @map("spreadsheet_id") @db.UnsignedBigInt
+  connectionId           BigInt?   @map("connection_id") @db.UnsignedBigInt
+  bookingCode            String    @map("booking_code") @db.VarChar(48)
+  telegramUpdateId       BigInt?   @map("telegram_update_id")
+  customerChatId         BigInt    @map("customer_chat_id")
+  customerTelegramUserId BigInt?   @map("customer_telegram_user_id") @db.UnsignedBigInt
+  slotKey                String    @map("slot_key") @db.VarChar(180)
+  itemId                 String?   @map("item_id") @db.VarChar(120)
+  itemName               String    @map("item_name") @db.VarChar(200)
+  startAt                DateTime? @map("start_at") @db.DateTime(3)
+  endAt                  DateTime? @map("end_at") @db.DateTime(3)
+  durationValue          Decimal?  @map("duration_value") @db.Decimal(10, 2)
+  durationUnit           String?   @map("duration_unit") @db.VarChar(24)
+  quantity               Int       @default(1) @db.UnsignedInt
+  unitPrice              Decimal   @map("unit_price") @db.Decimal(14, 2)
+  totalPrice             Decimal   @map("total_price") @db.Decimal(14, 2)
+  currency               String    @default("IDR") @db.Char(3)
+  customerEncrypted      Bytes     @map("customer_encrypted") @db.MediumBlob
+  status                 String    @db.VarChar(32)
+  holdExpiresAt          DateTime  @map("hold_expires_at") @db.DateTime(3)
+  sheetName              String    @map("sheet_name") @db.VarChar(150)
+  sheetRowNumber         Int?      @map("sheet_row_number") @db.UnsignedInt
+  sheetSyncStatus        String    @default("pending") @map("sheet_sync_status") @db.VarChar(32)
+  sheetLastError         String?   @map("sheet_last_error") @db.VarChar(255)
+  ownerChatId            BigInt?   @map("owner_chat_id")
+  ownerMessageId         BigInt?   @map("owner_message_id") @db.UnsignedBigInt
+  decidedAt              DateTime? @map("decided_at") @db.DateTime(3)
+  decidedByTelegramId    BigInt?   @map("decided_by_telegram_id") @db.UnsignedBigInt
+  decisionReason         String?   @map("decision_reason") @db.VarChar(255)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  spreadsheet Spreadsheet         @relation(fields: [spreadsheetId], references: [id], onDelete: Restrict)
+  connection  TelegramConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, bookingCode])
+  @@unique([workspaceId, telegramUpdateId])
+  @@index([workspaceId, slotKey, status, holdExpiresAt], map: "booking_requests_ws_slot_status_exp_idx")
+  @@index([workspaceId, status, holdExpiresAt], map: "booking_requests_ws_status_exp_idx")
+  @@map("booking_requests")
 }
 
 /// Menolak update Telegram yang dikirim ulang agar tidak memanggil AI dua kali.
@@ -236,6 +324,7 @@ model Spreadsheet {
   connection      GoogleConnection @relation("SpreadsheetConnection", fields: [workspaceId, connectionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction, map: "spreadsheets_ibfk_2")
   schemaVersions  SchemaVersion[]  @relation("SchemaVersionSpreadsheet")
   sheetOperations SheetOperation[] @relation("SheetOperationSpreadsheet")
+  bookingRequests BookingRequest[]
 
   @@unique([workspaceId, id], map: "workspace_id")
   @@unique([workspaceId, spreadsheetId], map: "workspace_id_2")

@@ -27,9 +27,12 @@ export async function POST(request: Request) {
       { command: "layanan", description: "Lihat layanan" },
       { command: "harga", description: "Tanya harga" },
       { command: "tersedia", description: "Cek ketersediaan" },
+      { command: "admin", description: "Mode owner (chat pribadi)" },
+      { command: "pending", description: "Booking menunggu konfirmasi (owner)" },
+      { command: "keluaradmin", description: "Cabut akses owner" },
     ] })) return reply({ error: "telegram_unavailable" }, 502);
     if (!await telegramMethod(token, "setWebhook", {
-      url, secret_token: secret, allowed_updates: ["message"],
+      url, secret_token: secret, allowed_updates: ["message", "callback_query"],
     })) return reply({ error: "webhook_failed" }, 502);
     await db().telegramConnection.update({ where: { id: connection.id },
       data: { webhookUrl: url, webhookSetAt: new Date() } });
